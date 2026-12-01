@@ -1,0 +1,92 @@
+# AuDesktopClock — Backlog de Mejoras y Funcionalidades
+
+Fork de uso personal basado en [DesktopClock](https://github.com/danielchalmers/DesktopClock), ejecutándose sobre **.NET 11 (`net11.0-windows`) / WPF**.
+
+Este documento consolida:
+1. Las 10 propuestas iniciales de evolución del proyecto.
+2. Las 10 ideas extraídas de los repositorios de referencia en GitHub.
+3. Las 10 ideas inspiradas en `AuFocusBar`.
+4. Las 5 mejoras adicionales extraídas exclusivamente de los repositorios de GitHub (`BL-08`, `BL-16`, `BL-17`, `BL-23`, `BL-35`).
+
+---
+
+## Completado recientemente
+
+- [x] **Migración a .NET 11 (`net11.0-windows`)** — Eliminación de `Costura.Fody`, publicación nativa *single-file* y activación de `System.Globalization.UseNls` para mantener el formato regional exacto de Windows (`BL-30`).
+- [x] **Systray por defecto y oculto en taskbar** — `ShowInTaskbar = false` por defecto en `Settings` y `MainWindow`, manteniendo el icono activo en la bandeja del sistema.
+- [x] **Sincronización de hora NTP (SNTPv4) con fallback automático** — Cliente UDP SNTPv4 asíncrono (`NtpTimeService`) con DNS no bloqueante, resincronización periódica y retorno automático a la hora del sistema si falla.
+- [x] **Acabado visual Windows 11** — Dígitos tabulares (`TabularDigits`), fondo traslúcido nativo **Acrylic** (`WindowBackdrop`), sombra proyectada configurable (`DropShadowEnabled`) y corrección de fuentes condensadas con negrita como `Arial Narrow` + `Bold` (`BL-20`).
+- [x] **Rediseño UI/UX de Configuración** — Navegación real por 5 páginas (*Reloj y Hora*, *Cuenta atrás*, *Apariencia*, *Ventana*, *Alertas y Atajos*) eliminando secciones de distribución pública.
+
+---
+
+## Backlog consolidado (35 ítems)
+
+### 1. Tiempo, Alarmas y Productividad
+
+| ID | Estado | Prioridad | Funcionalidad / Mejora | Descripción | Origen |
+|---|---|---|---|---|---|
+| `BL-01` | [ ] | Alta | **Temporizador rápido y Cronómetro** | Presets rápidos de duración (5, 15, 25 min, personalizado) con pausar/reanudar/reiniciar y modo cronómetro desde el menú contextual/systray. | Análisis inicial |
+| `BL-02` | [ ] | Alta | **Ciclos Pomodoro + contador diario** | Bloques de enfoque y descanso configurables (ej. `25/5 min`) con transición automática y estadística ligera de bloques completados al día. | `AuFocusBar` |
+| `BL-03` | [ ] | Alta | **Alarmas programables con parpadeo** | Múltiples alarmas por hora/días/etiqueta que hagan parpadear el reloj al dispararse, se silencien con un clic y se detengan solas tras 1 minuto. | `flip-clock`, `AlarmClock`, `ClockApp` |
+| `BL-04` | [ ] | Media | **Control de volumen, duración y MP3** | Reemplazar `SoundPlayer` por `MediaPlayer` para controlar volumen independiente, duración de alarma, melodías integradas y soporte `.mp3`/`.wav`. | `AlarmClock`, `ClockApp` |
+| `BL-05` | [ ] | Media | **Notificaciones flotantes en esquina** | Aviso visual discreto en la esquina inferior derecha cuando vence una alarma o cuenta atrás (útil con el audio silenciado). | `ClockApp`, Análisis inicial |
+| `BL-06` | [ ] | Media | **Banda de avisos inline junto al reloj** | Micro-banda no intrusiva pegada al reloj para avisos rápidos (*"NTP sin conexión"*, *"Hora copiada"*, *"Descanso terminado"*) que desaparece sola o al clic. | `AuFocusBar` |
+| `BL-07` | [ ] | Alta | **Ahorro de CPU sin segundos** | Si el formato activo no muestra segundos ni hay cuenta atrás, despertar el timer solo en cada cambio de minuto en lugar de cada segundo. | `flip-clock` |
+| `BL-08` | [ ] | Baja | **Modo Reloj con Palabras (*Word Clock*)** | Modo visual opcional que muestra la hora escrita en lenguaje natural (ej. *"Son las diez y cuarto"* / matriz de palabras). | **Nuevo:** `windows-hangul-clock` |
+
+### 2. Interacción, Ventana y Systray
+
+| ID | Estado | Prioridad | Funcionalidad / Mejora | Descripción | Origen |
+|---|---|---|---|---|---|
+| `BL-09` | [ ] | Alta | **Atajos de teclado globales** | Registrar hotkeys del sistema (`RegisterHotKey`) para mostrar/ocultar el reloj, alternar `Click-Through`, copiar hora o pausar temporizador. | Análisis inicial |
+| `BL-10` | [ ] | Alta | **Flyout de Acceso Rápido en systray** | Clic izquierdo en el tray abre un panel compacto anclado a la bandeja (respetando DPI y cerrable con `Esc`) para toggles rápidos, temas y temporizador. | `AuFocusBar` |
+| `BL-11` | [ ] | Alta | **Doble clic en tray para `Click-Through`** | Asignar el doble clic izquierdo en el icono de la bandeja a alternar `Click-Through` al instante (manteniendo clic derecho para el menú completo). | `AuFocusBar` |
+| `BL-12` | [ ] | Media | ***Fade / Peek* al pasar el cursor** | En modo `AlwaysOnTop`, reducir la opacidad y dejar pasar clics temporalmente mientras el puntero esté encima para no tapar botones o pestañas. | Análisis inicial |
+| `BL-13` | [ ] | Media | **Anclar sobre la barra de tareas** | Modo compacto que coloca el reloj sobre el extremo derecho de la taskbar (encima del reloj de Windows) y restaura tamaño/posición al desactivarlo. | `flip-clock` |
+| `BL-14` | [ ] | Media | **Imán al centro + `Ctrl` para mover libre** | Ampliar `WindowSnapper` para imantar al centro horizontal/vertical de la pantalla y permitir mantener `Ctrl` al arrastrar para ignorar el ajuste. | `flip-clock` |
+| `BL-15` | [ ] | Media | **Anclaje rápido a posiciones predefinidas** | Acción rápida para saltar entre posiciones favoritas (borde superior centro, esquina superior/inferior derecha) y volver a la posición libre previa. | `AuFocusBar` |
+| `BL-16` | [ ] | Baja | **Redimensionar arrastrando bordes** | Permitir cambiar el tamaño del reloj arrastrando sus bordes o esquinas (vectorial/nítido) además de `Ctrl + rueda` o el slider. | **Nuevo:** `flip-clock` |
+| `BL-17` | [ ] | Media | **Botones flotantes discretos al hover** | Mostrar al pasar el ratón un mini icono de **Pin** (Always on Top) y **Campana** (alarma rápida) sobre el reloj, ocultos en reposo. | **Nuevo:** `flip-clock`, `Clock_Sprite` |
+| `BL-18` | [ ] | Media | **Anclaje relativo multimonitor y DPI** | Guardar posición relativa a una esquina del monitor y reaccionar a `DisplaySettingsChanged` para no descolocarse al conectar/desconectar pantallas. | Análisis inicial |
+| `BL-19` | [ ] | Media | **Gestión multimonitor en una instancia** | Administrar varios relojes (por monitor o por zona horaria) desde la misma aplicación sin necesidad de duplicar el ejecutable `.exe`. | `windows-hangul-clock`, `DesktopWidgets`, Análisis inicial |
+
+### 3. Apariencia, Temas y Tipografía
+
+| ID | Estado | Prioridad | Funcionalidad / Mejora | Descripción | Origen |
+|---|---|---|---|---|---|
+| `BL-20` | [x] | Alta | **Dígitos tabulares, Acrylic y sombra** | Ranuras fijas `0-9`, fondo Acrylic nativo de Windows 11 y sombra proyectada configurable (ya implementado). | Análisis inicial |
+| `BL-21` | [ ] | Media | **Acrylic con textura de ruido e intensidad** | Añadir grano/ruido sutil estilo Fluent y slider de intensidad `0–100%` con previsualización en vivo sobre el fondo Acrylic. | `AuFocusBar` |
+| `BL-22` | [ ] | Media | **Selector de color moderno en vivo** | Reemplazar `ColorDialog` de WinForms por un selector inline con vista previa en vivo en el reloj, campo `#HEX`, reset e historial de los últimos 5 colores. | `flip-clock` |
+| `BL-23` | [ ] | Media | **Contraste automático inteligente** | Ajustar automáticamente el color del texto (claro/oscuro según contraste WCAG) al cambiar el fondo mientras el usuario no fije un color manual. | **Nuevo:** `flip-clock` |
+| `BL-24` | [ ] | Baja | **Color de acento unificado en la UI** | Permitir elegir un color de acento personalizado (o seguir Windows) para botones activos, sliders y menús en `SettingsWindow` y `MainWindow`. | `AuFocusBar` |
+| `BL-25` | [ ] | Media | **Temas propios y exportar/importar** | Guardar la apariencia actual como tema en `ThemePresetPicker` y exportar/importar archivos de tema o configuración `.settings`. | Análisis inicial |
+| `BL-26` | [ ] | Media | **Perfiles completos en caliente** | Cambiar en un clic entre perfiles guardados (*Trabajo*, *Juego*, *Minimal*, *Viaje*) que agrupan formato, zona horaria, tema, capa y Acrylic. | `AuFocusBar` |
+| `BL-27` | [ ] | Baja | **Modo visual *Split-Flap* opcional** | Renderizado alternativo estilo tablero de aeropuerto con solapas animadas al cambiar cada dígito y sonido opcional de *clack*. | `flip-clock` |
+| `BL-28` | [ ] | Media | **Subtítulo opcional y modo compacto** | Segunda línea discreta configurable (ej. `"Tokio"`, recordatorio) y ocultación automática de elementos secundarios al escalar a tamaño muy pequeño. | `windows-hangul-clock`, `Clock_Sprite`, `flip-clock` |
+| `BL-29` | [ ] | Baja | **Modo marquesina para textos largos** | Desplazamiento horizontal suave en bucle cuando se usa un formato largo o etiqueta dentro de un ancho máximo fijo. | `AuFocusBar` |
+
+### 4. Plataforma, Empaquetado y Automatización
+
+| ID | Estado | Prioridad | Funcionalidad / Mejora | Descripción | Origen |
+|---|---|---|---|---|---|
+| `BL-30` | [x] | Alta | **Migración a .NET 11 (`net11.0-windows`)** | Actualización desde `.NET Framework 4.8.1` a `.NET 11` con `PublishSingleFile` nativo (ya implementado). | Análisis inicial |
+| `BL-31` | [ ] | Media | **Interfaz CLI para automatización** | Flags de línea de comandos (`--toggle`, `--countdown 15m`, `--profile Trabajo`) comunicándose con la instancia activa para Stream Deck o scripts. | Análisis inicial |
+| `BL-32` | [ ] | Alta | **Build ligero *framework-dependent*** | Perfil de publicación `--self-contained false` (~1–2 MB aprovechando .NET 11 instalado) frente al binario *all-in-one* de ~181 MB. | `flip-clock` |
+| `BL-33` | [ ] | Media | **Scripts de publicación y *smoke test*** | Carpeta `scripts/` en PowerShell para publicar el `.exe` único, validar que arranca sin fallos tras publicar y capturar capturas limpias del reloj. | `AuFocusBar` |
+| `BL-34` | [ ] | Baja | **Comprobador de actualizaciones** | Consultar GitHub Releases bajo demanda o al iniciar (si se habilita) comparando con `FileVersion`. | Análisis inicial |
+| `BL-35` | [ ] | Media | **Reemplazo limpio al cambiar de carpeta** | Al ejecutar una versión nueva desde otra ruta, cerrar limpiamente la instancia anterior en ejecución y actualizar la entrada de inicio de Windows si estaba activa. | **Nuevo:** `flip-clock` |
+
+---
+
+## Repositorios de referencia analizados
+
+- `C:\dev\AuFocusBar` (barra de foco personal en Avalonia / .NET)
+- `harrycat1494/flip-clock`
+- `xairaven/AlarmClock`
+- `grinefimov/ClockApp`
+- `dsa28s/windows-hangul-clock`
+- `monodyle/DigitalClock`
+- `khalidabuhakmeh/AvaloniaClock`
+- `GSCmax/Clock_Sprite`
+- `danielchalmers/DesktopWidgets`

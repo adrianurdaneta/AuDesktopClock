@@ -14,6 +14,7 @@
         WindowStyle="None"
         ResizeMode="NoResize"
         SizeToContent="WidthAndHeight"
+        ShowInTaskbar="False"
         Opacity="0"
         Topmost="{Binding Topmost, Source={x:Static p:Settings.Default}, Mode=TwoWay}"
         FontFamily="{Binding FontFamily, Source={x:Static p:Settings.Default}, Mode=OneWay}"
@@ -125,6 +126,29 @@
     </Window.Resources>
 
     <Viewbox Height="{Binding Height, Source={x:Static p:Settings.Default}, Mode=OneWay}">
+        <Viewbox.Style>
+            <Style TargetType="Viewbox">
+                <Setter Property="Margin" Value="0" />
+                <Style.Triggers>
+                    <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                            <Condition Binding="{Binding DropShadowEnabled, Source={x:Static p:Settings.Default}}" Value="True" />
+                            <Condition Binding="{Binding AcrylicEnabled, Source={x:Static p:Settings.Default}}" Value="False" />
+                        </MultiDataTrigger.Conditions>
+                        <Setter Property="Margin" Value="10" />
+                        <Setter Property="Effect">
+                            <Setter.Value>
+                                <DropShadowEffect Color="Black"
+                                                  BlurRadius="10"
+                                                  ShadowDepth="2"
+                                                  Opacity="0.65"
+                                                  Direction="315" />
+                            </Setter.Value>
+                        </Setter>
+                    </MultiDataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Viewbox.Style>
         <Border CornerRadius="{Binding BackgroundCornerRadius, Source={x:Static p:Settings.Default}, Mode=OneWay}"
                 Padding="1,0,1,0">
             <Border.Background>
@@ -135,11 +159,13 @@
                     <Binding Path="OuterColor" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
                     <Binding Path="BackgroundOpacity" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
                     <Binding Path="BackgroundImageStretch" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
+                    <Binding Path="AcrylicEnabled" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
                 </MultiBinding>
             </Border.Background>
 
             <local:OutlinedTextBlock Text="{Binding CurrentTimeOrCountdownString}"
                                      StrokeThickness="{Binding OutlineThickness, Source={x:Static p:Settings.Default}, Mode=OneWay}"
+                                     TabularDigits="{Binding TabularDigits, Source={x:Static p:Settings.Default}, Mode=OneWay}"
                                      TextWrapping="Wrap">
 
                 <local:OutlinedTextBlock.Fill>
@@ -166,6 +192,21 @@
                                     <Setter Property="Margin" Value="{Binding OutlineThickness, Source={x:Static p:Settings.Default}, Mode=OneWay}" />
                                 </DataTrigger.Setters>
                             </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding DropShadowEnabled, Source={x:Static p:Settings.Default}}" Value="True" />
+                                    <Condition Binding="{Binding AcrylicEnabled, Source={x:Static p:Settings.Default}}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Effect">
+                                    <Setter.Value>
+                                        <DropShadowEffect Color="Black"
+                                                          BlurRadius="4"
+                                                          ShadowDepth="1"
+                                                          Opacity="0.65"
+                                                          Direction="315" />
+                                    </Setter.Value>
+                                </Setter>
+                            </MultiDataTrigger>
                         </Style.Triggers>
                     </Style>
                 </local:OutlinedTextBlock.Style>

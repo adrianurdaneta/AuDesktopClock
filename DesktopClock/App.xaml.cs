@@ -18,8 +18,9 @@ namespace DesktopClock;
 /// </summary>
 public partial class App : Application
 {
-    public static FileInfo MainFileInfo = new(Process.GetCurrentProcess().MainModule.FileName);
+    public static FileInfo MainFileInfo = new(Environment.ProcessPath);
     public static string MainFileDisplayText = $"{Path.GetFileNameWithoutExtension(MainFileInfo.Name)} {FileVersionInfo.GetVersionInfo(MainFileInfo.FullName).FileVersion}";
+    public static NtpTimeService NtpTimeService { get; } = new();
 
     private static EventWaitHandle _showClockSignal;
 
@@ -78,6 +79,12 @@ public partial class App : Application
             new Action(SettingsWindowViewModel.PrefetchSystemLists));
     }
 
+    protected override void OnExit(ExitEventArgs e)
+    {
+        NtpTimeService.Dispose();
+        base.OnExit(e);
+    }
+
     /// <summary>
     /// Sets or deletes a value in the registry which enables the current executable to run on system startup.
     /// </summary>
@@ -103,10 +110,8 @@ public partial class App : Application
 
     private static string GetSha256Hash(string text)
     {
-        using var sha = new System.Security.Cryptography.SHA256Managed();
-        var textData = System.Text.Encoding.UTF8.GetBytes(text);
-        var hash = sha.ComputeHash(textData);
-        return BitConverter.ToString(hash).Replace("-", string.Empty);
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text));
+        return Convert.ToHexString(hash);
     }
 
     /// <summary>

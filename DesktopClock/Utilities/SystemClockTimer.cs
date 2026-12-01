@@ -9,12 +9,14 @@ namespace DesktopClock;
 public sealed class SystemClockTimer : IDisposable
 {
     private readonly Timer _timer;
+    private readonly Func<DateTimeOffset> _nowProvider;
     private DateTimeOffset _lastSecond;
     private bool _running;
     private bool _disposed;
 
-    public SystemClockTimer()
+    public SystemClockTimer(Func<DateTimeOffset> nowProvider = null)
     {
+        _nowProvider = nowProvider ?? (() => DateTimeOffset.Now);
         _timer = new Timer(_ => OnTick());
     }
 
@@ -26,7 +28,7 @@ public sealed class SystemClockTimer : IDisposable
     /// <summary>
     /// Number of milliseconds until the next second on the system clock.
     /// </summary>
-    private int MillisecondsUntilNextSecond => 1000 - DateTimeOffset.Now.Millisecond;
+    private int MillisecondsUntilNextSecond => 1000 - _nowProvider().Millisecond;
 
     /// <summary>
     /// <inheritdoc/>
@@ -75,7 +77,7 @@ public sealed class SystemClockTimer : IDisposable
     private void OnTick()
     {
         // The tick usually lands a few milliseconds into the second, so drop that fraction to give countdowns and chimes whole seconds.
-        var second = DateTimeOffset.Now.TruncateToSecond();
+        var second = _nowProvider().TruncateToSecond();
 
         lock (_timer)
         {

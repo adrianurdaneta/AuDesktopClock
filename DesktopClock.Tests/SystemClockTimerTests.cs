@@ -148,6 +148,21 @@ public class SystemClockTimerTests
         timer.Stop();
     }
 
+    [Fact]
+    public void CustomNowProvider_IsUsedWhenRaisingSecondChanged()
+    {
+        var customNow = new DateTimeOffset(2030, 5, 1, 8, 30, 15, 250, TimeSpan.Zero);
+        DateTimeOffset? raised = null;
+        using var timer = new SystemClockTimer(() => customNow);
+        timer.SecondChanged += (_, second) => raised = second;
+
+        timer.Start();
+        Tick(timer);
+        timer.Stop();
+
+        Assert.Equal(new DateTimeOffset(2030, 5, 1, 8, 30, 15, TimeSpan.Zero), raised);
+    }
+
     /// <summary>
     /// Runs a tick right now, the way the timer's thread would.
     /// </summary>

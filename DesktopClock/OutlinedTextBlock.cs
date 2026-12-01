@@ -46,23 +46,23 @@ public class OutlinedTextBlock : FrameworkElement
 
     public static readonly DependencyProperty FontFamilyProperty = TextElement.FontFamilyProperty.AddOwner(
       typeof(OutlinedTextBlock),
-      new FrameworkPropertyMetadata(OnFormattedTextUpdated));
+      new FrameworkPropertyMetadata(OnFormattedTextInvalidated));
 
     public static readonly DependencyProperty FontSizeProperty = TextElement.FontSizeProperty.AddOwner(
       typeof(OutlinedTextBlock),
-      new FrameworkPropertyMetadata(OnFormattedTextUpdated));
+      new FrameworkPropertyMetadata(OnFormattedTextInvalidated));
 
     public static readonly DependencyProperty FontStretchProperty = TextElement.FontStretchProperty.AddOwner(
       typeof(OutlinedTextBlock),
-      new FrameworkPropertyMetadata(OnFormattedTextUpdated));
+      new FrameworkPropertyMetadata(OnFormattedTextInvalidated));
 
     public static readonly DependencyProperty FontStyleProperty = TextElement.FontStyleProperty.AddOwner(
       typeof(OutlinedTextBlock),
-      new FrameworkPropertyMetadata(OnFormattedTextUpdated));
+      new FrameworkPropertyMetadata(OnFormattedTextInvalidated));
 
     public static readonly DependencyProperty FontWeightProperty = TextElement.FontWeightProperty.AddOwner(
       typeof(OutlinedTextBlock),
-      new FrameworkPropertyMetadata(OnFormattedTextUpdated));
+      new FrameworkPropertyMetadata(OnFormattedTextInvalidated));
 
     public static readonly DependencyProperty TextProperty = DependencyProperty.Register(
       "Text",
@@ -94,10 +94,17 @@ public class OutlinedTextBlock : FrameworkElement
       typeof(OutlinedTextBlock),
       new FrameworkPropertyMetadata(TextWrapping.NoWrap, OnFormattedTextUpdated));
 
+    public static readonly DependencyProperty TabularDigitsProperty = DependencyProperty.Register(
+      "TabularDigits",
+      typeof(bool),
+      typeof(OutlinedTextBlock),
+      new FrameworkPropertyMetadata(false, OnFormattedTextInvalidated));
+
     private FormattedText _FormattedText;
     private Geometry _TextGeometry;
     private Pen _Pen;
     private Geometry _clipGeometry;
+    private Size _lastArrangeSize;
 
     public Brush Fill
     {
@@ -178,6 +185,12 @@ public class OutlinedTextBlock : FrameworkElement
         set => SetValue(TextWrappingProperty, value);
     }
 
+    public bool TabularDigits
+    {
+        get => (bool)GetValue(TabularDigitsProperty);
+        set => SetValue(TabularDigitsProperty, value);
+    }
+
     public OutlinedTextBlock()
     {
         UpdatePen();
@@ -204,6 +217,9 @@ public class OutlinedTextBlock : FrameworkElement
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        if (ShouldUseTabularLayout())
+            return MeasureTabular();
+
         EnsureFormattedText();
 
         // constrain the formatted text according to the available size
@@ -222,11 +238,16 @@ public class OutlinedTextBlock : FrameworkElement
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        EnsureFormattedText();
+        _lastArrangeSize = finalSize;
 
-        // update the formatted text with the final size
-        _FormattedText.MaxTextWidth = finalSize.Width;
-        _FormattedText.MaxTextHeight = Math.Max(0.0001d, finalSize.Height);
+        if (!ShouldUseTabularLayout())
+        {
+            EnsureFormattedText();
+
+            // update the formatted text with the final size
+            _FormattedText.MaxTextWidth = finalSize.Width;
+            _FormattedText.MaxTextHeight = Math.Max(0.0001d, finalSize.Height);
+        }
 
         // need to re-generate the geometry now that the dimensions have changed
         _TextGeometry = null;
@@ -263,17 +284,46 @@ public class OutlinedTextBlock : FrameworkElement
             return;
         }
 
-#pragma warning disable CS0618 // Type or member is obsolete
-        _FormattedText = new FormattedText(
-          Text ?? "",
+        _FormattedText = CreateFormattedText(Text ?? "");
+        UpdateFormattedText();
+    }
+
+    /// <summary>
+    /// Resolves sub-family font names such as "Arial Narrow" with a non-regular weight by falling back
+    /// to the canonical family name ("Arial") and the glyph's stretch (Condensed) when WPF otherwise drops the weight.
+    /// </summary>
+    public static Typeface ResolveTypeface(FontFamily fontFamily, FontStyle fontStyle, FontWeight fontWeight, FontStretch fontStretch)
+    {
+        var typeface = new Typeface(fontFamily, fontStyle, fontWeight, fontStretch);
+
+        if (typeface.TryGetGlyphTypeface(out var glyph) &&
+            glyph.Weight != fontWeight &&
+            glyph.FamilyNames.TryGetValue(CultureInfo.GetCultureInfo(1033), out var canonicalFamily) &&
+            !string.Equals(canonicalFamily, fontFamily.Source, StringComparison.OrdinalIgnoreCase))
+        {
+            var candidate = new Typeface(new FontFamily(canonicalFamily), fontStyle, fontWeight, glyph.Stretch);
+            if (candidate.TryGetGlyphTypeface(out var resolved) && resolved.Weight == fontWeight)
+                return candidate;
+        }
+
+        return typeface;
+    }
+
+    private FormattedText CreateFormattedText(string text)
+    {
+        var pixelsPerDip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var typeface = ResolveTypeface(FontFamily, FontStyle, FontWeight, FontStretch);
+        var ft = new FormattedText(
+          text,
           Language.GetEquivalentCulture(),
           FlowDirection,
-          new Typeface(FontFamily, FontStyle, FontWeight, FontStretch),
+          typeface,
           FontSize,
-          Brushes.Black);
-#pragma warning restore CS0618 // Type or member is obsolete
+          Brushes.Black,
+          pixelsPerDip);
 
-        UpdateFormattedText();
+        ft.SetTextDecorations(TextDecorations);
+        return ft;
     }
 
     private void UpdateFormattedText()
@@ -286,12 +336,6 @@ public class OutlinedTextBlock : FrameworkElement
         _FormattedText.MaxLineCount = TextWrapping == TextWrapping.NoWrap ? 1 : int.MaxValue;
         _FormattedText.TextAlignment = TextAlignment;
         _FormattedText.Trimming = TextTrimming;
-
-        _FormattedText.SetFontSize(FontSize);
-        _FormattedText.SetFontStyle(FontStyle);
-        _FormattedText.SetFontWeight(FontWeight);
-        _FormattedText.SetFontFamily(FontFamily);
-        _FormattedText.SetFontStretch(FontStretch);
         _FormattedText.SetTextDecorations(TextDecorations);
     }
 
@@ -302,10 +346,132 @@ public class OutlinedTextBlock : FrameworkElement
             return;
         }
 
+        if (ShouldUseTabularLayout())
+        {
+            _TextGeometry = BuildTabularGeometry();
+            _clipGeometry = null;
+            return;
+        }
+
         EnsureFormattedText();
         _TextGeometry = _FormattedText.BuildGeometry(new Point(0, 0));
         _clipGeometry = null;
     }
+
+    private bool ShouldUseTabularLayout() =>
+        TabularDigits &&
+        !string.IsNullOrEmpty(Text) &&
+        Text.IndexOfAny(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']) >= 0;
+
+    private Size MeasureTabular()
+    {
+        var digitSlotWidth = GetMaxDigitSlotWidth();
+        var lineHeight = CreateFormattedText("0").Height;
+        var lines = (Text ?? "").Split('\n');
+
+        var maxLineWidth = 0d;
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i].TrimEnd('\r');
+            var lineWidth = MeasureTabularLine(line, digitSlotWidth);
+            if (lineWidth > maxLineWidth)
+                maxLineWidth = lineWidth;
+        }
+
+        return new Size(Math.Ceiling(maxLineWidth), Math.Ceiling(lineHeight * lines.Length));
+    }
+
+    private Geometry BuildTabularGeometry()
+    {
+        var digitSlotWidth = GetMaxDigitSlotWidth();
+        var lineHeight = CreateFormattedText("0").Height;
+        var lines = (Text ?? "").Split('\n');
+        var group = new GeometryGroup { FillRule = FillRule.Nonzero };
+        var containerWidth = _lastArrangeSize.Width > 0 ? _lastArrangeSize.Width : MeasureTabular().Width;
+
+        for (var lineIndex = 0; lineIndex < lines.Length; lineIndex++)
+        {
+            var line = lines[lineIndex].TrimEnd('\r');
+            var lineWidth = MeasureTabularLine(line, digitSlotWidth);
+            var startX = TextAlignment switch
+            {
+                TextAlignment.Center => Math.Max(0, (containerWidth - lineWidth) / 2),
+                TextAlignment.Right => Math.Max(0, containerWidth - lineWidth),
+                _ => 0d,
+            };
+
+            var x = startX;
+            var y = lineIndex * lineHeight;
+            var pos = 0;
+
+            while (pos < line.Length)
+            {
+                if (IsAsciiDigit(line[pos]))
+                {
+                    var ft = CreateFormattedText(line[pos].ToString());
+                    var digitWidth = ft.WidthIncludingTrailingWhitespace;
+                    var offsetX = (digitSlotWidth - digitWidth) / 2;
+                    group.Children.Add(ft.BuildGeometry(new Point(x + offsetX, y)));
+                    x += digitSlotWidth;
+                    pos++;
+                }
+                else
+                {
+                    var runStart = pos;
+                    while (pos < line.Length && !IsAsciiDigit(line[pos]))
+                        pos++;
+
+                    var runText = line.Substring(runStart, pos - runStart);
+                    var ft = CreateFormattedText(runText);
+                    group.Children.Add(ft.BuildGeometry(new Point(x, y)));
+                    x += ft.WidthIncludingTrailingWhitespace;
+                }
+            }
+        }
+
+        return group;
+    }
+
+    private double GetMaxDigitSlotWidth()
+    {
+        var maxWidth = 0d;
+        for (var d = '0'; d <= '9'; d++)
+        {
+            var width = CreateFormattedText(d.ToString()).WidthIncludingTrailingWhitespace;
+            if (width > maxWidth)
+                maxWidth = width;
+        }
+
+        return maxWidth;
+    }
+
+    private double MeasureTabularLine(string line, double digitSlotWidth)
+    {
+        var x = 0d;
+        var pos = 0;
+
+        while (pos < line.Length)
+        {
+            if (IsAsciiDigit(line[pos]))
+            {
+                x += digitSlotWidth;
+                pos++;
+            }
+            else
+            {
+                var runStart = pos;
+                while (pos < line.Length && !IsAsciiDigit(line[pos]))
+                    pos++;
+
+                var runText = line.Substring(runStart, pos - runStart);
+                x += CreateFormattedText(runText).WidthIncludingTrailingWhitespace;
+            }
+        }
+
+        return x;
+    }
+
+    private static bool IsAsciiDigit(char c) => c is >= '0' and <= '9';
 
     private bool HasVisibleStroke() =>
         StrokeThickness > 0 && Stroke is not (null or SolidColorBrush { Color.A: 0 } or SolidColorBrush { Opacity: 0 });

@@ -147,6 +147,16 @@ public sealed class Settings : INotifyPropertyChanged
     public string TimeZone { get; set; } = string.Empty;
 
     /// <summary>
+    /// Whether to synchronize the displayed time with an NTP server, falling back to system time if unreachable.
+    /// </summary>
+    public bool UseNtpTime { get; set; } = false;
+
+    /// <summary>
+    /// NTP server hostname (optionally with :port) used when <see cref="UseNtpTime"/> is enabled.
+    /// </summary>
+    public string NtpServer { get; set; } = NtpTimeService.DefaultServer;
+
+    /// <summary>
     /// Language of the app's text, such as "de" or "zh-Hans", or empty to use the Windows display language.
     /// </summary>
     /// <remarks>
@@ -199,6 +209,21 @@ public sealed class Settings : INotifyPropertyChanged
     /// Keep it high if readability is more important than blending in.
     /// </remarks>
     public double TextOpacity { get; set; } = 1;
+
+    /// <summary>
+    /// Whether digits 0-9 are laid out in fixed-width slots so proportional fonts do not jitter horizontally each second.
+    /// </summary>
+    public bool TabularDigits { get; set; } = true;
+
+    /// <summary>
+    /// Whether to apply a soft drop shadow around the clock or text.
+    /// </summary>
+    public bool DropShadowEnabled { get; set; } = false;
+
+    /// <summary>
+    /// Whether to apply a native Windows Acrylic translucent backdrop when the background is enabled.
+    /// </summary>
+    public bool AcrylicEnabled { get; set; } = false;
 
     /// <summary>
     /// Color used for the background fill or the text outline, depending on the current appearance mode.
@@ -314,7 +339,7 @@ public sealed class Settings : INotifyPropertyChanged
     /// Turn this on if you want the clock to be easier to find and restore from the taskbar.
     /// Turn it off if you prefer relying on the tray or a less prominent presence.
     /// </remarks>
-    public bool ShowInTaskbar { get; set; } = true;
+    public bool ShowInTaskbar { get; set; } = false;
 
     /// <summary>
     /// Whether the clock should be removed from the Alt+Tab switcher.

@@ -27,11 +27,16 @@ public class BackgroundBrushConverter : MarkupExtension, IMultiValueConverter
         var outerColor = values[2] is Color color ? color : Colors.Transparent;
         var opacity = values[3] is double o ? o : 1d;
         var stretch = values[4] is Stretch s ? s : Stretch.Fill;
+        var acrylicEnabled = values.Length > 5 && values[5] is bool a && a;
 
         // Use the image when it loads; otherwise fall back to the solid color so the clock never ends up with an invisible background.
         var image = TryLoadImage(path);
         if (image != null)
             return new ImageBrush(image) { Opacity = opacity, Stretch = stretch };
+
+        // A near-transparent brush lets DWM Acrylic show through while preserving WPF hit-testing for dragging and context menus.
+        if (acrylicEnabled)
+            return new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
 
         return new SolidColorBrush(outerColor) { Opacity = opacity };
     }

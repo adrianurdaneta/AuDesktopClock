@@ -77,8 +77,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         // Restore the last displayed text so the window starts near its previous size.
         CurrentTimeOrCountdownString = Settings.Default.LastDisplay;
 
-        _systemClockTimer = new();
+        _systemClockTimer = new(() => App.NtpTimeService.GetCurrentTime());
         _systemClockTimer.SecondChanged += SystemClockTimer_SecondChanged;
+
+        App.NtpTimeService.StateChanged += NtpTimeService_StateChanged;
+        App.NtpTimeService.Configure(Settings.Default.UseNtpTime, Settings.Default.NtpServer);
 
         // The context menu is shared between right-clicking the window and the tray icon.
         ContextMenu = Resources["MainContextMenu"] as ContextMenu;
@@ -142,6 +145,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             TimeZoneInfo.ClearCachedData();
             _timeZone = Settings.Default.TimeZoneInfo;
             UpdateTimeString();
+
+            if (Settings.Default.UseNtpTime)
+                _ = App.NtpTimeService.SyncNowAsync();
         }));
     }
 
@@ -236,6 +242,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     protected override void OnClosed(EventArgs e)
     {
         Settings.Default.PropertyChanged -= Settings_PropertyChanged;
+        App.NtpTimeService.StateChanged -= NtpTimeService_StateChanged;
         ThemeManager.ThemeChanged -= ThemeManager_ThemeChanged;
         SystemEvents.TimeChanged -= SystemEvents_TimeChanged;
         SystemEvents.UserPreferenceChanged -= SystemEvents_UserPreferenceChanged;
@@ -285,6 +292,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 UpdateTimeString();
                 break;
 
+            case nameof(Settings.Default.UseNtpTime):
+            case nameof(Settings.Default.NtpServer):
+                App.NtpTimeService.Configure(Settings.Default.UseNtpTime, Settings.Default.NtpServer);
+                break;
+
             case nameof(Settings.Default.Format):
             case nameof(Settings.Default.CountdownFormat):
                 UpdateTimeString();
@@ -329,6 +341,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             case nameof(Settings.Default.WavFileInterval):
             case nameof(Settings.Default.PlaySoundOnCountdown):
                 ResetSoundPlayer();
+                break;
+
+            case nameof(Settings.Default.AcrylicEnabled):
+            case nameof(Settings.Default.BackgroundEnabled):
+            case nameof(Settings.Default.OuterColor):
+            case nameof(Settings.Default.BackgroundOpacity):
+            case nameof(Settings.Default.BackgroundCornerRadius):
+                ApplyBackdrop();
                 break;
         }
     }
@@ -448,10 +468,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }));
     }
 
+    private void NtpTimeService_StateChanged(object sender, EventArgs e)
+    {
+        Dispatcher.BeginInvoke(new Action(UpdateTimeString));
+    }
+
     /// <summary>
     /// Shows the current second right away, such as after a setting changes, instead of waiting for the next tick.
     /// </summary>
-    private void UpdateTimeString() => UpdateTimeString(DateTimeOffset.Now.TruncateToSecond());
+    private void UpdateTimeString() => UpdateTimeString(App.NtpTimeService.GetCurrentTime().TruncateToSecond());
 
     /// <summary>
     /// Shows the given whole second, so a countdown reads exact seconds no matter when in the second the tick landed.
@@ -476,7 +501,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             PixelShifter?.ClearShift(this);
             _systemClockTimer.Stop();
 
+            var restoreAcrylic = Settings.Default.AcrylicEnabled && Settings.Default.BackgroundEnabled;
+            if (restoreAcrylic)
+                ApplyBackdrop(dragging: true);
+
             DragMove();
+
+            if (restoreAcrylic)
+                ApplyBackdrop(dragging: false);
+
             PixelShifter?.UpdateBasePosition(this);
             Settings.Default.Placement = this.GetPlacement();
             UpdateTimeString();
@@ -513,6 +546,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         // Apply click-through setting.
         this.SetClickThrough(Settings.Default.ClickThrough);
+        ApplyBackdrop();
 
         UpdateTimeString();
         _systemClockTimer.Start();
@@ -584,6 +618,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         UpdateTimeString();
 
         ApplyWindowVisibilitySettings();
+    }
+
+    private void ApplyBackdrop(bool dragging = false)
+    {
+        WindowBackdrop.ApplyAcrylic(
+            this,
+            Settings.Default.AcrylicEnabled && Settings.Default.BackgroundEnabled,
+            Settings.Default.OuterColor,
+            Settings.Default.BackgroundOpacity,
+            Settings.Default.BackgroundCornerRadius,
+            dragging);
     }
 
     private void ApplyWindowVisibilitySettings()

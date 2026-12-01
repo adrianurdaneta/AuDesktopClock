@@ -19,9 +19,6 @@ namespace DesktopClock;
 
 public partial class SettingsWindow : Window
 {
-    private bool _restoringScrollPosition = true;
-    private DateTime _navClickTime = DateTime.MinValue;
-
     public SettingsWindow()
     {
         // The window opens centered but WPF doesn't keep it within the screen, so a size saved on a bigger display, or a minimum taller than a small screen, would put the title bar out of reach.
@@ -34,6 +31,9 @@ public partial class SettingsWindow : Window
         MinHeight = Math.Min(MinHeight, workArea.Height);
         DataContext = new SettingsWindowViewModel(Settings.Default);
         Closing += SettingsWindow_Closing;
+        App.NtpTimeService.StateChanged += NtpTimeService_StateChanged;
+        UpdateNtpStatus();
+        ShowPage(NavClockButton, ClockPage);
 
         // A label with a description under it doesn't give a button a name, so screen readers would only say "button".
         foreach (var button in ToolsPanel.Children.OfType<Button>())
@@ -94,28 +94,23 @@ public partial class SettingsWindow : Window
         PickColor(color => ViewModel.Settings.OuterColor = color, ViewModel.Settings.OuterColor);
     }
 
-    private void NavigateToSection(object sender, RoutedEventArgs e)
+    private void NavigateToPage(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: FrameworkElement section } button)
-        {
+        if (sender is not Button { Tag: FrameworkElement page } button)
             return;
-        }
 
-        var sectionOffset = section.TransformToAncestor(SettingsContent).Transform(new Point(0, 0)).Y;
-        var targetOffset = sectionOffset;
+        ShowPage(button, page);
+    }
 
-        if (section.ActualHeight < SettingsScrollViewer.ViewportHeight)
+    private void ShowPage(Button activeButton, FrameworkElement targetPage)
+    {
+        foreach (var child in SettingsContent.Children.OfType<FrameworkElement>())
         {
-            targetOffset -= (SettingsScrollViewer.ViewportHeight - section.ActualHeight) / 2;
+            child.Visibility = child == targetPage ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        // Highlight the clicked button directly; scroll positions near the ends can map to
-        // several sections, so geometry alone can't always tell which one was chosen.
-        _navClickTime = DateTime.UtcNow;
-        SetActiveNavButton(button);
-
-        SettingsScrollViewer.ScrollToVerticalOffset(targetOffset);
-        section.Focus();
+        SetActiveNavButton(activeButton);
+        SettingsScrollViewer.ScrollToTop();
     }
 
     private void PickColor(Action<Color> applyColor, Color currentColor)
@@ -162,7 +157,7 @@ public partial class SettingsWindow : Window
         // Open settings file in notepad.
         try
         {
-            Process.Start("notepad", Settings.FilePath);
+            Process.Start(new ProcessStartInfo("notepad", Settings.FilePath) { UseShellExecute = true });
         }
         catch (Exception ex)
         {
@@ -196,7 +191,7 @@ public partial class SettingsWindow : Window
         try
         {
             File.Copy(App.MainFileInfo.FullName, newExePath);
-            Process.Start(newExePath);
+            Process.Start(new ProcessStartInfo(newExePath) { UseShellExecute = true });
         }
         catch (Exception ex)
         {
@@ -211,88 +206,6 @@ public partial class SettingsWindow : Window
         OpenUrl("https://github.com/danielchalmers/DesktopClock/releases");
     }
 
-    private void SettingsScrollViewer_Loaded(object sender, RoutedEventArgs e)
-    {
-        if (!_restoringScrollPosition)
-        {
-            return;
-        }
-
-        // Apply the offset within the same layout pass so the first frame is already at the saved position instead of visibly jumping there after it renders.
-        SettingsScrollViewer.ScrollToVerticalOffset(ViewModel.Settings.SettingsScrollPosition);
-        SettingsScrollViewer.UpdateLayout();
-        ViewModel.Settings.SettingsScrollPosition = SettingsScrollViewer.VerticalOffset;
-        _restoringScrollPosition = false;
-    }
-
-    private void SettingsScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
-    {
-        UpdateActiveNavButton();
-
-        if (_restoringScrollPosition)
-        {
-            return;
-        }
-
-        ViewModel.Settings.SettingsScrollPosition = e.VerticalOffset;
-    }
-
-    /// <summary>
-    /// Marks the sidebar button whose section is currently in view.
-    /// </summary>
-    private void UpdateActiveNavButton()
-    {
-        if (!SettingsContent.IsLoaded)
-        {
-            return;
-        }
-
-        // A click already set the highlight; the scroll it caused shouldn't recompute it.
-        if ((DateTime.UtcNow - _navClickTime).TotalMilliseconds < 500)
-        {
-            return;
-        }
-
-        var buttons = NavPanel.Children.OfType<Button>().Where(b => b.Tag is FrameworkElement).ToList();
-
-        if (buttons.Count == 0)
-        {
-            return;
-        }
-
-        Button activeButton;
-
-        if (SettingsScrollViewer.VerticalOffset <= 1)
-        {
-            // Pinned to the top: always the first section.
-            activeButton = buttons[0];
-        }
-        else if (SettingsScrollViewer.VerticalOffset >= SettingsScrollViewer.ScrollableHeight - 1)
-        {
-            // Pinned to the bottom: always the last section, which can never scroll past the probe.
-            activeButton = buttons[buttons.Count - 1];
-        }
-        else
-        {
-            // Otherwise the active section is the one containing the middle of the viewport.
-            var probe = SettingsScrollViewer.VerticalOffset + (SettingsScrollViewer.ViewportHeight / 2);
-            activeButton = buttons[0];
-
-            foreach (var button in buttons)
-            {
-                var section = (FrameworkElement)button.Tag;
-                var sectionOffset = section.TransformToAncestor(SettingsContent).Transform(new Point(0, 0)).Y;
-
-                if (sectionOffset <= probe)
-                {
-                    activeButton = button;
-                }
-            }
-        }
-
-        SetActiveNavButton(activeButton);
-    }
-
     private void SetActiveNavButton(Button activeButton)
     {
         foreach (var button in NavPanel.Children.OfType<Button>())
@@ -303,7 +216,34 @@ public partial class SettingsWindow : Window
 
     private void SettingsWindow_Closing(object sender, CancelEventArgs e)
     {
-        ViewModel.Settings.SettingsScrollPosition = SettingsScrollViewer.VerticalOffset;
+        App.NtpTimeService.StateChanged -= NtpTimeService_StateChanged;
+    }
+
+    private void NtpTimeService_StateChanged(object sender, EventArgs e)
+    {
+        Dispatcher.BeginInvoke(new Action(UpdateNtpStatus));
+    }
+
+    private void SyncNtpNow(object sender, RoutedEventArgs e)
+    {
+        NtpServerTextBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        App.NtpTimeService.Configure(Settings.Default.UseNtpTime, Settings.Default.NtpServer);
+    }
+
+    private void UpdateNtpStatus()
+    {
+        var ntp = App.NtpTimeService;
+        var host = string.IsNullOrWhiteSpace(ntp.Server) ? NtpTimeService.DefaultServer : ntp.Server;
+        var offsetMs = (long)Math.Round(ntp.CurrentOffset.TotalMilliseconds);
+
+        NtpStatusText.Text = ntp.State switch
+        {
+            NtpSyncState.Disabled => "Origen actual: hora del sistema",
+            NtpSyncState.Syncing => $"Sincronizando con {host}...",
+            NtpSyncState.Synced => $"Sincronizado con {host} (desfase: {offsetMs:+0;-0;0} ms)",
+            NtpSyncState.FallbackToSystem => $"No se pudo conectar con {host}; usando hora del sistema",
+            _ => string.Empty,
+        };
     }
 
     private void OpenUrl(string url)

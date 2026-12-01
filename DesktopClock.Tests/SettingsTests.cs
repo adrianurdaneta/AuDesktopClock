@@ -135,10 +135,11 @@ public class SettingsPersistenceTests
         // Some managed shares let users open files but not list the folder: watching it used to throw while the settings loaded, so the clock never appeared.
         var folder = Path.Combine(Path.GetTempPath(), "DesktopClock.Tests", Guid.NewGuid().ToString("N"));
         using var _ = new TempSettingsFileScope(folder);
+        var folderInfo = new DirectoryInfo(folder);
         var denyList = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User, FileSystemRights.ListDirectory, AccessControlType.Deny);
-        var security = Directory.GetAccessControl(folder);
+        var security = folderInfo.GetAccessControl();
         security.AddAccessRule(denyList);
-        Directory.SetAccessControl(folder, security);
+        folderInfo.SetAccessControl(security);
 
         try
         {
@@ -151,7 +152,7 @@ public class SettingsPersistenceTests
         finally
         {
             security.RemoveAccessRule(denyList);
-            Directory.SetAccessControl(folder, security);
+            folderInfo.SetAccessControl(security);
         }
     }
 

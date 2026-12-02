@@ -29,7 +29,7 @@ Este documento consolida:
 |---|---|---|---|---|---|
 | `BL-01` | [ ] | Alta | **Temporizador rápido y Cronómetro** | Presets rápidos de duración (5, 15, 25 min, personalizado) con pausar/reanudar/reiniciar y modo cronómetro desde el menú contextual/systray. | Análisis inicial |
 | `BL-02` | [ ] | Alta | **Ciclos Pomodoro + contador diario** | Bloques de enfoque y descanso configurables (ej. `25/5 min`) con transición automática y estadística ligera de bloques completados al día. | `AuFocusBar` |
-| `BL-03` | [ ] | Alta | **Alarmas programables con parpadeo** | Múltiples alarmas por hora/días/etiqueta que hagan parpadear el reloj al dispararse, se silencien con un clic y se detengan solas tras 1 minuto. | `flip-clock`, `AlarmClock`, `ClockApp` |
+| `BL-03` | [x] | Alta | **Alarmas programables con parpadeo** | Alarma diaria configurable (hora, minuto, etiqueta) que hace parpadear el reloj en rojo al dispararse, se silencia con un clic y se detiene sola tras 1 minuto. | `flip-clock`, `AlarmClock`, `ClockApp` |
 | `BL-04` | [ ] | Media | **Control de volumen, duración y MP3** | Reemplazar `SoundPlayer` por `MediaPlayer` para controlar volumen independiente, duración de alarma, melodías integradas y soporte `.mp3`/`.wav`. | `AlarmClock`, `ClockApp` |
 | `BL-05` | [ ] | Media | **Notificaciones flotantes en esquina** | Aviso visual discreto en la esquina inferior derecha cuando vence una alarma o cuenta atrás (útil con el audio silenciado). | `ClockApp`, Análisis inicial |
 | `BL-06` | [ ] | Media | **Banda de avisos inline junto al reloj** | Micro-banda no intrusiva pegada al reloj para avisos rápidos (*"NTP sin conexión"*, *"Hora copiada"*, *"Descanso terminado"*) que desaparece sola o al clic. | `AuFocusBar` |
@@ -44,11 +44,11 @@ Este documento consolida:
 | `BL-10` | [ ] | Alta | **Flyout de Acceso Rápido en systray** | Clic izquierdo en el tray abre un panel compacto anclado a la bandeja (respetando DPI y cerrable con `Esc`) para toggles rápidos, temas y temporizador. | `AuFocusBar` |
 | `BL-11` | [ ] | Alta | **Doble clic en tray para `Click-Through`** | Asignar el doble clic izquierdo en el icono de la bandeja a alternar `Click-Through` al instante (manteniendo clic derecho para el menú completo). | `AuFocusBar` |
 | `BL-12` | [ ] | Media | ***Fade / Peek* al pasar el cursor** | En modo `AlwaysOnTop`, reducir la opacidad y dejar pasar clics temporalmente mientras el puntero esté encima para no tapar botones o pestañas. | Análisis inicial |
-| `BL-13` | [ ] | Media | **Anclar sobre la barra de tareas** | Modo compacto que coloca el reloj sobre el extremo derecho de la taskbar (encima del reloj de Windows) y restaura tamaño/posición al desactivarlo. | `flip-clock` |
+| `BL-13` | [x] | Media | **Anclar sobre la barra de tareas** | Modo compacto desde el menú contextual que coloca el reloj sobre el extremo derecho de la taskbar y restaura tamaño/posición al desactivarlo. | `flip-clock` |
 | `BL-14` | [x] | Media | **Imán al centro + `Ctrl` para mover libre** | El reloj se imanta al centro horizontal y vertical de la pantalla (por separado) y mantener `Ctrl` al arrastrar desactiva todo el imán. | `flip-clock` |
 | `BL-15` | [ ] | Media | **Anclaje rápido a posiciones predefinidas** | Acción rápida para saltar entre posiciones favoritas (borde superior centro, esquina superior/inferior derecha) y volver a la posición libre previa. | `AuFocusBar` |
-| `BL-16` | [ ] | Baja | **Redimensionar arrastrando bordes** | Permitir cambiar el tamaño del reloj arrastrando sus bordes o esquinas (vectorial/nítido) además de `Ctrl + rueda` o el slider. | **Nuevo:** `flip-clock` |
-| `BL-17` | [ ] | Media | **Botones flotantes discretos al hover** | Mostrar al pasar el ratón un mini icono de **Pin** (Always on Top) y **Campana** (alarma rápida) sobre el reloj, ocultos en reposo. | **Nuevo:** `flip-clock`, `Clock_Sprite` |
+| `BL-16` | [x] | Baja | **Redimensionar arrastrando bordes** | Permite cambiar el tamaño del reloj arrastrando cualquiera de sus bordes o esquinas, manteniendo la proporción. | **Nuevo:** `flip-clock` |
+| `BL-17` | [x] | Media | **Botones flotantes discretos al hover** | Muestra al pasar el ratón un mini icono de **Pin** (Always on Top) y **Campana** (alarma rápida / silenciar), ocultos en reposo. | **Nuevo:** `flip-clock`, `Clock_Sprite` |
 | `BL-18` | [ ] | Media | **Anclaje relativo multimonitor y DPI** | Guardar posición relativa a una esquina del monitor y reaccionar a `DisplaySettingsChanged` para no descolocarse al conectar/desconectar pantallas. | Análisis inicial |
 | `BL-19` | [ ] | Media | **Gestión multimonitor en una instancia** | Administrar varios relojes (por monitor o por zona horaria) desde la misma aplicación sin necesidad de duplicar el ejecutable `.exe`. | `windows-hangul-clock`, `DesktopWidgets`, Análisis inicial |
 
@@ -102,7 +102,7 @@ Estado: `[x]` hecho, `[-]` descartado. Lo tomado de `flip-clock` se reimplement�
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 | `BL-14` imán al centro, `BL-22` selector de color, `BL-23` contraste automático (`BL-07` y `BL-35` descartados, ver tabla) | Hecha |
-| 2 | `BL-03` alarma con parpadeo, `BL-17` botones al pasar el ratón, `BL-13` anclar sobre la barra de tareas, `BL-16` redimensionar por bordes | Pendiente |
+| 2 | `BL-03` alarma con parpadeo, `BL-17` botones al pasar el ratón, `BL-13` anclar sobre la barra de tareas, `BL-16` redimensionar por bordes | Hecha |
 | 3 | `BL-04` volumen y MP3 con `MediaPlayer` y «clack» ligero opcional (sin el mezclador WASAPI de `flip-clock`) | Pendiente |
 | 4 | `BL-27` vista split-flap limitada a hora y minuto (segundos opcionales), con la estética del *Sense Flip Clock* de HTC: tarjetas claras, dígitos finos, «a. m.» pequeño, línea de fecha/lugar y segundo reloj para otra zona horaria | Pendiente |
 

@@ -460,6 +460,16 @@ public sealed class Settings : INotifyPropertyChanged
     public bool PlaySoundOnCountdown { get; set; } = true;
 
     /// <summary>
+    /// Volume (0.0 to 1.0) for alert and chime audio playback.
+    /// </summary>
+    public double SoundVolume { get; set; } = 0.8;
+
+    /// <summary>
+    /// Maximum alert playback duration in seconds (0 plays the full audio).
+    /// </summary>
+    public int SoundMaxDurationSeconds { get; set; } = 0;
+
+    /// <summary>
     /// Whether the daily alarm is enabled.
     /// </summary>
     public bool AlarmEnabled { get; set; } = false;

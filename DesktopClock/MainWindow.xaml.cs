@@ -28,7 +28,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private TaskbarIcon _trayIcon;
     private TimeZoneInfo _timeZone;
     private CultureInfo _culture = CultureInfo.CurrentCulture;
-    private SoundPlayer _soundPlayer;
+    private readonly AlertAudioPlayer _audioPlayer;
     private DateTimeOffset _previousSecond;
     private bool _soundFailed;
     private PixelShifter _pixelShifter;
@@ -79,6 +79,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         InitializeComponent();
         DataContext = this;
+        _audioPlayer = new AlertAudioPlayer(Dispatcher);
 
         _timeZone = Settings.Default.TimeZoneInfo;
 
@@ -266,7 +267,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _systemClockTimer.SecondChanged -= SystemClockTimer_SecondChanged;
         _systemClockTimer.Dispose();
 
-        _soundPlayer?.Dispose();
+        _audioPlayer.Dispose();
         _desktopPinner?.Dispose();
 
         base.OnClosed(e);
@@ -371,7 +372,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             case nameof(Settings.Default.WavFilePath):
             case nameof(Settings.Default.WavFileInterval):
             case nameof(Settings.Default.PlaySoundOnCountdown):
+            case nameof(Settings.Default.SoundMaxDurationSeconds):
                 ResetSoundPlayer();
+                break;
+
+            case nameof(Settings.Default.SoundVolume):
+                _audioPlayer.SetVolume(Settings.Default.SoundVolume);
                 break;
 
             case nameof(Settings.Default.AcrylicEnabled):
@@ -446,8 +452,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     /// </summary>
     private void ResetSoundPlayer()
     {
-        _soundPlayer?.Dispose();
-        _soundPlayer = null;
+        _audioPlayer.Reset();
         _soundFailed = false;
     }
 
@@ -467,20 +472,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (!DateTimeUtil.IsNowOrCountdownOnInterval(second, previous, Settings.Default.CountdownTo, Settings.Default.WavFileInterval, _timeZone))
             return;
 
-        try
-        {
-            // Load the file only when it's due, since it may be on a drive that connects after the clock starts.
-            var player = _soundPlayer ??= new(path);
-            player.Play();
-        }
-        catch
-        {
-            // Keep trying in case the file comes back, but only say so once until the sound settings change.
-            if (!_soundFailed)
-                TryShowNotification(Loc.Get("SoundFailedTitle"), Loc.Get("SoundFailedMessage"));
+        _audioPlayer.Play(
+            path,
+            Settings.Default.SoundVolume,
+            Settings.Default.SoundMaxDurationSeconds,
+            () =>
+            {
+                // Keep trying in case the file comes back, but only say so once until the sound settings change.
+                if (!_soundFailed)
+                    TryShowNotification(Loc.Get("SoundFailedTitle"), Loc.Get("SoundFailedMessage"));
 
-            _soundFailed = true;
-        }
+                _soundFailed = true;
+            });
     }
 
     /// <summary>
@@ -726,6 +729,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void SilenceAlarm()
     {
         _dailyAlarm.Silence();
+        _audioPlayer.Stop();
         IsAlarmRinging = false;
         IsAlarmFlashing = false;
         UpdateHoverControlsVisibility();
@@ -733,21 +737,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void PlayAlarmBeep()
     {
-        try
+        if (AlertAudioPlayer.TryBuildAudioUri(Settings.Default.WavFilePath, out _))
         {
-            var path = FileUtil.UnquotePath(Settings.Default.WavFilePath);
-            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
-            {
-                var player = _soundPlayer ??= new(path);
-                player.Play();
-                return;
-            }
-        }
-        catch
-        {
+            _audioPlayer.Play(Settings.Default.WavFilePath, Settings.Default.SoundVolume, Settings.Default.SoundMaxDurationSeconds);
+            return;
         }
 
-        System.Media.SystemSounds.Exclamation.Play();
+        SystemSounds.Exclamation.Play();
     }
 
     private void ToggleTaskbarDock()

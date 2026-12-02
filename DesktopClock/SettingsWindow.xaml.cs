@@ -19,6 +19,8 @@ namespace DesktopClock;
 
 public partial class SettingsWindow : Window
 {
+    private AlertAudioPlayer _previewAudioPlayer;
+
     public SettingsWindow()
     {
         // The window opens centered but WPF doesn't keep it within the screen, so a size saved on a bigger display, or a minimum taller than a small screen, would put the title bar out of reach.
@@ -73,7 +75,7 @@ public partial class SettingsWindow : Window
     {
         var openFileDialog = new OpenFileDialog
         {
-            Filter = $"{Loc.Get("WavFilesFilter")} (*.wav)|*.wav|{Loc.Get("AllFilesFilter")} (*.*)|*.*"
+            Filter = $"Audio (*.wav;*.mp3;*.m4a;*.wma)|*.wav;*.mp3;*.m4a;*.wma|{Loc.Get("AllFilesFilter")} (*.*)|*.*"
         };
 
         if (openFileDialog.ShowDialog() != true)
@@ -82,6 +84,21 @@ public partial class SettingsWindow : Window
         }
 
         ViewModel.Settings.WavFilePath = openFileDialog.FileName;
+    }
+
+    private void TestAlertSound(object sender, RoutedEventArgs e)
+    {
+        if (AlertAudioPlayer.TryBuildAudioUri(ViewModel.Settings.WavFilePath, out _))
+        {
+            _previewAudioPlayer ??= new AlertAudioPlayer(Dispatcher);
+            _previewAudioPlayer.Play(
+                ViewModel.Settings.WavFilePath,
+                ViewModel.Settings.SoundVolume,
+                ViewModel.Settings.SoundMaxDurationSeconds);
+            return;
+        }
+
+        System.Media.SystemSounds.Exclamation.Play();
     }
 
     private void PickTextColor(object sender, RoutedEventArgs e)
@@ -214,6 +231,7 @@ public partial class SettingsWindow : Window
 
     private void SettingsWindow_Closing(object sender, CancelEventArgs e)
     {
+        _previewAudioPlayer?.Dispose();
         App.NtpTimeService.StateChanged -= NtpTimeService_StateChanged;
     }
 

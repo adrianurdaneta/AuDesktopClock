@@ -687,6 +687,37 @@
                                        Margin="0,0,0,16"
                                        Style="{StaticResource DescriptionTextBlock}" />
 
+                            <TextBlock Text="Volumen"
+                                       Style="{StaticResource LabelTextBlock}" />
+                            <Grid Margin="0,0,0,16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="40" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Slider Grid.Column="0"
+                                        Margin="0"
+                                        Value="{Binding Settings.SoundVolume, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                        Minimum="0"
+                                        Maximum="1"
+                                        TickFrequency="0.01"
+                                        IsSnapToTickEnabled="True" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Settings.SoundVolume, StringFormat=P0, ConverterCulture={x:Static glob:CultureInfo.CurrentCulture}}"
+                                           Style="{StaticResource SliderValueTextBlock}" />
+                                <Button Grid.Column="3"
+                                        Content="Probar sonido"
+                                        Click="TestAlertSound" />
+                            </Grid>
+
+                            <TextBlock Text="Duración máxima (segundos)"
+                                       Style="{StaticResource LabelTextBlock}" />
+                            <TextBox Text="{Binding Settings.SoundMaxDurationSeconds, Mode=TwoWay}" />
+                            <TextBlock Text="0 reproduce el audio completo; un valor mayor lo detiene automáticamente."
+                                       Margin="0,0,0,16"
+                                       Style="{StaticResource DescriptionTextBlock}" />
+
                             <TextBlock Text="{local:Loc SoundInterval}"
                                        Style="{StaticResource LabelTextBlock}" />
                             <Grid>

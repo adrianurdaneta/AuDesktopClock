@@ -42,7 +42,7 @@ internal sealed class ClockWindow : Window
     private int _prevHour, _prevMinute;
     private MenuItem _miTaskbar = null!;
     private MenuItem _miTop = null!, _miSeconds = null!, _miAutostart = null!, _miBlack = null!, _miWhite = null!, _miAlarm = null!;
-    private MenuItem _miHour12 = null!, _miUseNtp = null!, _miClickThrough = null!;
+    private MenuItem _miHour12 = null!, _miUseNtp = null!, _miClickThrough = null!, _miWeather = null!;
     private TimeZoneInfo _timeZone = TimeZoneInfo.Local;
     private TaskbarIcon? _trayIcon;
     private Theme _look = Theme.Black; // black or white; Look.T is this look, perhaps with another frame colour
@@ -75,12 +75,16 @@ internal sealed class ClockWindow : Window
         _onNtpStateChanged = (_, _) => Dispatcher.BeginInvoke(Tick);
         App.NtpTimeService.StateChanged += _onNtpStateChanged;
         App.NtpTimeService.Configure(_s.UseNtpTime, _s.NtpServer);
+        _onWeatherUpdated = (_, _) => Dispatcher.BeginInvoke(ApplyWeather);
+        App.WeatherService.WeatherUpdated += _onWeatherUpdated;
+        App.WeatherService.Configure(_s.ShowWeather, _s.WeatherCity);
 
         _look = _s.Style == "white" ? Theme.White : Theme.Black;
         ApplyColors();
         _soundMode = _s.SoundMode is "off" or "hour" ? _s.SoundMode : "flip";
         ApplySoundMode();
-        _face = new ClockFace(_s.Seconds, _s.Compact, _s.Hour12) { Pinned = _s.Topmost };
+        _face = new ClockFace(_s.Seconds, _s.Compact, _s.Hour12, _s.ShowWeather) { Pinned = _s.Topmost };
+        ApplyWeather();
         _guardTimer.Tick += (_, _) => GuardTopmost();
         if (_s.Topmost) _guardTimer.Start();
         _face.SetAlarm(_s.AlarmOn, _s.AlarmHour, _s.AlarmMinute);
@@ -158,7 +162,7 @@ internal sealed class ClockWindow : Window
         SystemEvents.PowerModeChanged += _onPower;
     }
 
-    private readonly EventHandler _onDisplay, _onTime, _onNtpStateChanged;
+    private readonly EventHandler _onDisplay, _onTime, _onNtpStateChanged, _onWeatherUpdated;
     private readonly PowerModeChangedEventHandler _onPower;
     private bool _closed, _reopening, _wasAnchored;
 
@@ -174,11 +178,51 @@ internal sealed class ClockWindow : Window
             t.Stop();
         _taskbarWatch?.Stop();
         App.NtpTimeService.StateChanged -= _onNtpStateChanged;
+        App.WeatherService.WeatherUpdated -= _onWeatherUpdated;
         SystemEvents.DisplaySettingsChanged -= _onDisplay;
         SystemEvents.TimeChanged -= _onTime;
         SystemEvents.PowerModeChanged -= _onPower;
         _trayIcon?.Dispose();
         base.OnClosed(e);
+    }
+
+    private void ApplyWeather()
+    {
+        if (!_closed)
+            _face.SetWeather(App.WeatherService.Current, _s.WeatherFahrenheit);
+    }
+
+    private void SetShowWeather(bool on)
+    {
+        _s.ShowWeather = on;
+        _face.Build(_face.Seconds, _face.Compact, _face.Hour12, on);
+        _face.Pinned = Topmost;
+        RestoreAlarmDisplay();
+        _face.SetTimeInstant(CurrentClockTime());
+        ApplyScale();
+        FitOnScreen();
+        KeepVisible();
+        App.WeatherService.Configure(on, _s.WeatherCity);
+        ApplyWeather();
+        SaveState();
+    }
+
+    private void OpenWeatherSettings()
+    {
+        var dialog = new WeatherWindow(_s.WeatherCity, _s.WeatherFahrenheit) { Owner = this };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        _s.WeatherCity = dialog.SelectedCity;
+        _s.WeatherFahrenheit = dialog.UseFahrenheit;
+        if (!_s.ShowWeather)
+            SetShowWeather(true);
+        else
+        {
+            App.WeatherService.Configure(true, _s.WeatherCity);
+            ApplyWeather();
+            SaveState();
+        }
     }
 
     private DateTime CurrentClockTime() =>
@@ -1457,6 +1501,13 @@ internal sealed class ClockWindow : Window
         var syncNtp = new MenuItem { Header = "Sync NTP now" };
         syncNtp.Click += (_, _) => _ = App.NtpTimeService.SyncNowAsync();
 
+        _miWeather = new MenuItem { Header = "Show weather", IsChecked = _s.ShowWeather };
+        _miWeather.Click += (_, _) => SetShowWeather(!_s.ShowWeather);
+        var weatherCity = new MenuItem { Header = "Weather city\u2026" };
+        weatherCity.Click += (_, _) => OpenWeatherSettings();
+        var refreshWeather = new MenuItem { Header = "Refresh weather" };
+        refreshWeather.Click += (_, _) => _ = App.WeatherService.RefreshNowAsync();
+
         var reset = new MenuItem { Header = "Reset size" };
         reset.Click += (_, _) => ResetSize();
 
@@ -1477,6 +1528,10 @@ internal sealed class ClockWindow : Window
         menu.Items.Add(new Separator());
         menu.Items.Add(_miUseNtp);
         menu.Items.Add(syncNtp);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(_miWeather);
+        menu.Items.Add(weatherCity);
+        menu.Items.Add(refreshWeather);
         menu.Items.Add(new Separator());
         menu.Items.Add(_miSoundFlip);
         menu.Items.Add(_miSoundHour);
@@ -1500,6 +1555,7 @@ internal sealed class ClockWindow : Window
             _miTaskbar.IsChecked = OnTaskbar;
             _miClickThrough.IsChecked = _s.ClickThrough;
             _miUseNtp.IsChecked = _s.UseNtpTime;
+            _miWeather.IsChecked = _s.ShowWeather;
             _miAlarm.Header = $"Alarm at {ClockFace.TimeText(_s.AlarmHour, _s.AlarmMinute, _face.Hour12)}";
             _miAlarm.IsChecked = _s.AlarmOn;
         };

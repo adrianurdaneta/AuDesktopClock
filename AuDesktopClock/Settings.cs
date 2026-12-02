@@ -57,6 +57,10 @@ internal sealed class Settings
     public bool ClickThrough { get; set; }
     public string? TimeZoneId { get; set; }
 
+    public bool ShowWeather { get; set; }
+    public string WeatherCity { get; set; } = "Madrid";
+    public bool WeatherFahrenheit { get; set; }
+
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AuDesktopClock", "settings.json");
 

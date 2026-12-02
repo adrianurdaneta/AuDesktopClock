@@ -336,6 +336,10 @@ internal sealed class ClockFace : Canvas
     private readonly List<FlapModule> _digits = new();
     private FlapModule? _meridiem; // the AM/PM card, only on the 12-hour clock
     private SpacedText _weekday = null!, _date = null!, _alarmLabel = null!;
+    private TextBlock? _weatherCityText, _weatherCondText, _weatherTempText, _weatherRangeText;
+    private WeatherIcon? _weatherIcon;
+    private WeatherSnapshot? _lastWeather;
+    private bool _lastFahrenheit;
     private PinButton _pin = null!;
     private BellButton _bell = null!;
     private Grip _grip = null!;
@@ -347,12 +351,13 @@ internal sealed class ClockFace : Canvas
     private bool _started, _pinned, _alarmOn, _setMode;
     private string _alarmText = "";
 
-    public ClockFace(bool seconds, bool compact = false, bool hour12 = false) => Build(seconds, compact, hour12);
+    public ClockFace(bool seconds, bool compact = false, bool hour12 = false, bool showWeather = false) => Build(seconds, compact, hour12, showWeather);
 
     public bool Seconds { get; private set; }
 
     /// <summary>12-hour clock: hours 1 to 12 and a card that shows AM or PM.</summary>
     public bool Hour12 { get; private set; }
+    public bool ShowWeather { get; private set; }
     public double DesignW { get; private set; }
     public double DesignH { get; private set; }
     public Rect Housing { get; private set; }
@@ -369,15 +374,19 @@ internal sealed class ClockFace : Canvas
     }
 
     /// <summary>(Re)build every part in the current colours. Called at start and when an option changes.</summary>
-    public void Build(bool seconds, bool compact = false, bool? hour12 = null)
+    public void Build(bool seconds, bool compact = false, bool? hour12 = null, bool? showWeather = null)
     {
         Seconds = seconds;
         Compact = compact;
         Hour12 = hour12 ?? Hour12;
+        ShowWeather = showWeather ?? ShowWeather;
         _meridiem = null;
+        _weatherCityText = _weatherCondText = _weatherTempText = _weatherRangeText = null;
+        _weatherIcon = null;
         M = compact ? 14 : 40;
         Pad = compact ? 9 : 16;
         HeadH = compact ? 9 : 38;
+        double footerH = !compact && ShowWeather ? 48 : 0;
         Children.Clear();
         _digits.Clear();
         _started = false;
@@ -397,7 +406,7 @@ internal sealed class ClockFace : Canvas
         int n = seconds ? 6 : 4, colons = seconds ? 2 : 1;
         double rowW = n * Look.ModW + colons * Look.ColonW + (n + colons - 1) * Gap;
         if (Hour12) rowW += Gap + Look.MeridiemW;
-        double hw = rowW + 2 * Pad, hh = HeadH + Look.ModH + Pad;
+        double hw = rowW + 2 * Pad, hh = HeadH + Look.ModH + Pad + footerH;
 
         DesignW = hw + 2 * M;
         DesignH = hh + 2 * M;
@@ -493,6 +502,71 @@ internal sealed class ClockFace : Canvas
 
             Children.Add(_grip);
             SetLeft(_grip, M + hw - Grip.Box - 5.5);
+            SetTop(_grip, M + hh - Grip.Box - 5.5);
+
+            if (ShowWeather)
+            {
+                double footerTop = M + HeadH + Look.ModH + 12;
+                double leftX = M + Pad + 2;
+                double rightEdge = M + hw - Pad - 12;
+
+                _weatherCityText = new TextBlock
+                {
+                    FontFamily = Look.LabelFace.FontFamily,
+                    FontSize = 13.5,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = theme.Date,
+                    IsHitTestVisible = false,
+                };
+                _weatherCondText = new TextBlock
+                {
+                    FontFamily = Look.LabelFace.FontFamily,
+                    FontSize = 11.5,
+                    Foreground = theme.Weekday,
+                    IsHitTestVisible = false,
+                };
+                Children.Add(_weatherCityText);
+                Children.Add(_weatherCondText);
+                SetLeft(_weatherCityText, leftX);
+                SetTop(_weatherCityText, footerTop + 2);
+                SetLeft(_weatherCondText, leftX);
+                SetTop(_weatherCondText, footerTop + 20);
+
+                _weatherIcon = new WeatherIcon();
+                _weatherTempText = new TextBlock
+                {
+                    FontFamily = Look.LabelFace.FontFamily,
+                    FontSize = 24,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = theme.Date,
+                    IsHitTestVisible = false,
+                };
+                _weatherRangeText = new TextBlock
+                {
+                    FontFamily = Look.LabelFace.FontFamily,
+                    FontSize = 11.5,
+                    Foreground = theme.Weekday,
+                    IsHitTestVisible = false,
+                };
+
+                var rightPanel = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    IsHitTestVisible = false,
+                };
+                rightPanel.Children.Add(_weatherIcon);
+                var tempStack = new StackPanel { Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                tempStack.Children.Add(_weatherTempText);
+                tempStack.Children.Add(_weatherRangeText);
+                rightPanel.Children.Add(tempStack);
+
+                Children.Add(rightPanel);
+                SetRight(rightPanel, DesignW - rightEdge);
+                SetTop(rightPanel, footerTop);
+
+                ApplyWeatherVisuals();
+            }
             SetTop(_grip, M + hh - Grip.Box - 5.5);
         }
 
@@ -647,6 +721,37 @@ internal sealed class ClockFace : Canvas
         RepaintInk();
     }
 
+    public void SetWeather(WeatherSnapshot? snapshot, bool useFahrenheit)
+    {
+        _lastWeather = snapshot;
+        _lastFahrenheit = useFahrenheit;
+        ApplyWeatherVisuals();
+    }
+
+    private void ApplyWeatherVisuals()
+    {
+        if (_weatherCityText == null || _weatherCondText == null || _weatherTempText == null || _weatherRangeText == null || _weatherIcon == null)
+            return;
+
+        if (_lastWeather is { } w)
+        {
+            _weatherCityText.Text = w.City;
+            _weatherCondText.Text = WeatherService.DescribeWmoCode(w.WeatherCode);
+            _weatherTempText.Text = w.FormatCurrent(_lastFahrenheit);
+            _weatherRangeText.Text = w.FormatRange(_lastFahrenheit);
+            _weatherIcon.Kind = WeatherService.MapWmoCode(w.WeatherCode, w.IsDay);
+            _weatherIcon.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _weatherCityText.Text = App.WeatherService.City;
+            _weatherCondText.Text = "Cargando clima...";
+            _weatherTempText.Text = "--°";
+            _weatherRangeText.Text = "";
+            _weatherIcon.Visibility = Visibility.Collapsed;
+        }
+    }
+
     /// <summary>Paint the frame and everything written on it again (its colour changed).</summary>
     private void RepaintFrame()
     {
@@ -655,6 +760,10 @@ internal sealed class ClockFace : Canvas
         _weekday.Brush = t.Weekday;
         _date.Brush = t.Date;
         _alarmLabel.Brush = t.Weekday;
+        if (_weatherCityText != null) _weatherCityText.Foreground = t.Date;
+        if (_weatherCondText != null) _weatherCondText.Foreground = t.Weekday;
+        if (_weatherTempText != null) _weatherTempText.Foreground = t.Date;
+        if (_weatherRangeText != null) _weatherRangeText.Foreground = t.Weekday;
         _pin.InvalidateVisual();
         _bell.InvalidateVisual();
         _grip.InvalidateVisual();

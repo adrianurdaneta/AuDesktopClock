@@ -113,10 +113,12 @@ public partial class App : Application
     public static bool Quitting;
 
     public static NtpTimeService NtpTimeService { get; } = new();
+    public static WeatherService WeatherService { get; } = new();
 
     protected override void OnExit(ExitEventArgs e)
     {
         NtpTimeService.Dispose();
+        WeatherService.Dispose();
         base.OnExit(e);
     }
 

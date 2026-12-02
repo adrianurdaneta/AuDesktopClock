@@ -387,10 +387,21 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             case nameof(Settings.Default.BackgroundCornerRadius):
                 ApplyBackdrop();
                 ApplyAutoTextContrast();
+                UpdateTimeString();
                 break;
 
             case nameof(Settings.Default.AutoTextContrast):
                 ApplyAutoTextContrast();
+                break;
+
+            case nameof(Settings.Default.FlipClockMode):
+            case nameof(Settings.Default.FlipClockShowSeconds):
+            case nameof(Settings.Default.FlipClockUse12Hour):
+            case nameof(Settings.Default.FlipClockShowDate):
+            case nameof(Settings.Default.TextColor):
+            case nameof(Settings.Default.FontFamily):
+            case nameof(Settings.Default.FontWeight):
+                UpdateTimeString();
                 break;
         }
     }
@@ -541,6 +552,35 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             Settings.Default.Format,
             Settings.Default.CountdownFormat,
             _culture);
+
+        UpdateFlipClockView(second);
+    }
+
+    private void UpdateFlipClockView(DateTimeOffset second)
+    {
+        if (!Settings.Default.FlipClockMode)
+            return;
+
+        var display = FlipClockState.FromDateTime(
+            second,
+            _timeZone,
+            Settings.Default.FlipClockUse12Hour,
+            Settings.Default.FlipClockShowSeconds,
+            Settings.Default.FlipClockShowDate,
+            _culture);
+
+        void Apply() => FlipView.Update(
+            display,
+            Settings.Default.OuterColor,
+            Settings.Default.TextColor,
+            IsAlarmFlashing,
+            FontFamily,
+            FontWeight);
+
+        if (Dispatcher.CheckAccess())
+            Apply();
+        else
+            Dispatcher.BeginInvoke(Apply);
     }
 
     private void Window_MouseDown(object sender, MouseButtonEventArgs e)
@@ -723,6 +763,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             IsAlarmRinging = _dailyAlarm.IsRinging;
             IsAlarmFlashing = _dailyAlarm.FlashOn;
             UpdateHoverControlsVisibility();
+            UpdateFlipClockView(second);
         }));
     }
 
@@ -733,6 +774,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         IsAlarmRinging = false;
         IsAlarmFlashing = false;
         UpdateHoverControlsVisibility();
+        UpdateFlipClockView(App.NtpTimeService.GetCurrentTime().TruncateToSecond());
     }
 
     private void PlayAlarmBeep()

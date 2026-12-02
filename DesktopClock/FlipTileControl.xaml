@@ -1,0 +1,107 @@
+<UserControl x:Class="DesktopClock.FlipTileControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="112"
+             Height="116">
+    <Border x:Name="CardBorder"
+            CornerRadius="10"
+            BorderThickness="1"
+            ClipToBounds="True">
+        <Grid>
+            <!-- Static top half (shows new value immediately underneath the flipping top flap) -->
+            <Grid x:Name="StaticTopHost"
+                  Height="58"
+                  VerticalAlignment="Top"
+                  ClipToBounds="True">
+                <Border x:Name="TopBackground"
+                        Height="58" />
+                <TextBlock x:Name="StaticTopText"
+                           Width="110"
+                           Height="114"
+                           FontSize="72"
+                           TextAlignment="Center"
+                           LineStackingStrategy="BlockLineHeight"
+                           LineHeight="114"
+                           Margin="0,-2,0,0" />
+            </Grid>
+
+            <!-- Static bottom half (shows old value until the bottom flap lands) -->
+            <Grid x:Name="StaticBottomHost"
+                  Height="58"
+                  VerticalAlignment="Bottom"
+                  ClipToBounds="True">
+                <Border x:Name="BottomBackground"
+                        Height="58" />
+                <TextBlock x:Name="StaticBottomText"
+                           Width="110"
+                           Height="114"
+                           FontSize="72"
+                           TextAlignment="Center"
+                           LineStackingStrategy="BlockLineHeight"
+                           LineHeight="114"
+                           Margin="0,-60,0,0" />
+            </Grid>
+
+            <!-- Animated top flap (folds down from 1 to 0, showing old value) -->
+            <Grid x:Name="AnimatedTopFlap"
+                  Height="58"
+                  VerticalAlignment="Top"
+                  ClipToBounds="True"
+                  RenderTransformOrigin="0.5,1"
+                  Visibility="Collapsed">
+                <Grid.RenderTransform>
+                    <ScaleTransform x:Name="TopFlipScale"
+                                    ScaleY="1" />
+                </Grid.RenderTransform>
+                <Border x:Name="AnimatedTopBackground"
+                        Height="58" />
+                <TextBlock x:Name="AnimatedTopText"
+                           Width="110"
+                           Height="114"
+                           FontSize="72"
+                           TextAlignment="Center"
+                           LineStackingStrategy="BlockLineHeight"
+                           LineHeight="114"
+                           Margin="0,-2,0,0" />
+            </Grid>
+
+            <!-- Animated bottom flap (unfolds from 0 to 1, showing new value) -->
+            <Grid x:Name="AnimatedBottomFlap"
+                  Height="58"
+                  VerticalAlignment="Bottom"
+                  ClipToBounds="True"
+                  RenderTransformOrigin="0.5,0"
+                  Visibility="Collapsed">
+                <Grid.RenderTransform>
+                    <ScaleTransform x:Name="BottomFlipScale"
+                                    ScaleY="0" />
+                </Grid.RenderTransform>
+                <Border x:Name="AnimatedBottomBackground"
+                        Height="58" />
+                <TextBlock x:Name="AnimatedBottomText"
+                           Width="110"
+                           Height="114"
+                           FontSize="72"
+                           TextAlignment="Center"
+                           LineStackingStrategy="BlockLineHeight"
+                           LineHeight="114"
+                           Margin="0,-60,0,0" />
+            </Grid>
+
+            <!-- Center hinge line -->
+            <Border x:Name="HingeLine"
+                    Height="1.5"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False" />
+
+            <!-- AM/PM corner badge -->
+            <TextBlock x:Name="CornerBadgeText"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Bottom"
+                       Margin="0,0,8,5"
+                       FontSize="12"
+                       FontWeight="SemiBold"
+                       Visibility="Collapsed" />
+        </Grid>
+    </Border>
+</UserControl>

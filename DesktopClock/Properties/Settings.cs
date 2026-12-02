@@ -470,6 +470,26 @@ public sealed class Settings : INotifyPropertyChanged
     public int SoundMaxDurationSeconds { get; set; } = 0;
 
     /// <summary>
+    /// Whether to display the clock in animated split-flap (Sense Flip Clock) mode.
+    /// </summary>
+    public bool FlipClockMode { get; set; } = false;
+
+    /// <summary>
+    /// Whether to include a third seconds tile in Flip Clock mode.
+    /// </summary>
+    public bool FlipClockShowSeconds { get; set; } = false;
+
+    /// <summary>
+    /// Whether Flip Clock mode uses 12-hour time with an AM/PM corner badge.
+    /// </summary>
+    public bool FlipClockUse12Hour { get; set; } = false;
+
+    /// <summary>
+    /// Whether Flip Clock mode displays a compact date bar below the tiles.
+    /// </summary>
+    public bool FlipClockShowDate { get; set; } = true;
+
+    /// <summary>
     /// Whether the daily alarm is enabled.
     /// </summary>
     public bool AlarmEnabled { get; set; } = false;

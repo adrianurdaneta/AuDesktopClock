@@ -1,0 +1,29 @@
+<UserControl x:Class="DesktopClock.FlipClockView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:DesktopClock">
+    <StackPanel>
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Center">
+            <local:FlipTileControl x:Name="HoursTile" />
+            <local:FlipTileControl x:Name="MinutesTile"
+                                   Margin="8,0,0,0" />
+            <local:FlipTileControl x:Name="SecondsTile"
+                                   Margin="8,0,0,0"
+                                   Visibility="Collapsed" />
+        </StackPanel>
+
+        <Border x:Name="DateBorder"
+                Margin="0,6,0,0"
+                Padding="12,4"
+                CornerRadius="8"
+                HorizontalAlignment="Center"
+                Background="#AA141820"
+                Visibility="Collapsed">
+            <TextBlock x:Name="DateTextBlock"
+                       Foreground="#FFF3F0E8"
+                       FontSize="14"
+                       FontWeight="SemiBold" />
+        </Border>
+    </StackPanel>
+</UserControl>

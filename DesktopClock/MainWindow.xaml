@@ -92,6 +92,10 @@
                       IsCheckable="True"
                       IsChecked="{Binding DockedOnTaskbar, Source={x:Static p:Settings.Default}, Mode=OneWay}" />
 
+            <MenuItem Header="Modo Flip Clock"
+                      IsCheckable="True"
+                      IsChecked="{Binding FlipClockMode, Source={x:Static p:Settings.Default}, Mode=TwoWay}" />
+
             <MenuItem Command="{Binding OpenSettingsWindowCommand}"
                       Header="{local:Loc MenuSettings}">
                 <MenuItem.Icon>
@@ -159,74 +163,101 @@
                     </Style.Triggers>
                 </Style>
             </Viewbox.Style>
-            <Border CornerRadius="{Binding BackgroundCornerRadius, Source={x:Static p:Settings.Default}, Mode=OneWay}"
-                    Padding="1,0,1,0">
-                <Border.Background>
-                    <!-- Falls back to the solid outer color when the background image is missing or unreadable, so the clock is never left with an invisible background. -->
-                    <MultiBinding Converter="{local:BackgroundBrushConverter}">
-                        <Binding Path="BackgroundEnabled" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
-                        <Binding Path="BackgroundImagePath" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
-                        <Binding Path="OuterColor" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
-                        <Binding Path="BackgroundOpacity" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
-                        <Binding Path="BackgroundImageStretch" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
-                        <Binding Path="AcrylicEnabled" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
-                    </MultiBinding>
-                </Border.Background>
-
-                <local:OutlinedTextBlock Text="{Binding CurrentTimeOrCountdownString}"
-                                         StrokeThickness="{Binding OutlineThickness, Source={x:Static p:Settings.Default}, Mode=OneWay}"
-                                         TabularDigits="{Binding TabularDigits, Source={x:Static p:Settings.Default}, Mode=OneWay}"
-                                         TextWrapping="Wrap">
-
-                    <local:OutlinedTextBlock.Style>
-                        <Style TargetType="local:OutlinedTextBlock">
-                            <Setter Property="Stroke" Value="Transparent" />
-                            <Setter Property="Margin" Value="0" />
-                            <Setter Property="Fill">
-                                <Setter.Value>
-                                    <SolidColorBrush Opacity="{Binding TextOpacity, Source={x:Static p:Settings.Default}, Mode=OneWay}"
-                                                     Color="{Binding TextColor, Source={x:Static p:Settings.Default}, Mode=OneWay}" />
-                                </Setter.Value>
-                            </Setter>
-
+            <Grid>
+                <Border CornerRadius="{Binding BackgroundCornerRadius, Source={x:Static p:Settings.Default}, Mode=OneWay}"
+                        Padding="1,0,1,0">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Visible" />
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding BackgroundEnabled, Source={x:Static p:Settings.Default}, Mode=OneWay}"
-                                             Value="False">
-                                    <DataTrigger.Setters>
-                                        <Setter Property="Stroke">
-                                            <Setter.Value>
-                                                <SolidColorBrush Opacity="{Binding BackgroundOpacity, Source={x:Static p:Settings.Default}, Mode=OneWay}"
-                                                                 Color="{Binding OuterColor, Source={x:Static p:Settings.Default}, Mode=OneWay}" />
-                                            </Setter.Value>
-                                        </Setter>
-
-                                        <Setter Property="Margin" Value="{Binding OutlineThickness, Source={x:Static p:Settings.Default}, Mode=OneWay}" />
-                                    </DataTrigger.Setters>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding IsAlarmFlashing}"
+                                <DataTrigger Binding="{Binding FlipClockMode, Source={x:Static p:Settings.Default}}"
                                              Value="True">
-                                    <Setter Property="Fill" Value="#FFFF3B2F" />
+                                    <Setter Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding DropShadowEnabled, Source={x:Static p:Settings.Default}}" Value="True" />
-                                        <Condition Binding="{Binding AcrylicEnabled, Source={x:Static p:Settings.Default}}" Value="True" />
-                                    </MultiDataTrigger.Conditions>
-                                    <Setter Property="Effect">
-                                        <Setter.Value>
-                                            <DropShadowEffect Color="Black"
-                                                              BlurRadius="4"
-                                                              ShadowDepth="1"
-                                                              Opacity="0.65"
-                                                              Direction="315" />
-                                        </Setter.Value>
-                                    </Setter>
-                                </MultiDataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </local:OutlinedTextBlock.Style>
-                </local:OutlinedTextBlock>
-            </Border>
+                    </Border.Style>
+                    <Border.Background>
+                        <!-- Falls back to the solid outer color when the background image is missing or unreadable, so the clock is never left with an invisible background. -->
+                        <MultiBinding Converter="{local:BackgroundBrushConverter}">
+                            <Binding Path="BackgroundEnabled" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
+                            <Binding Path="BackgroundImagePath" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
+                            <Binding Path="OuterColor" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
+                            <Binding Path="BackgroundOpacity" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
+                            <Binding Path="BackgroundImageStretch" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
+                            <Binding Path="AcrylicEnabled" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
+                        </MultiBinding>
+                    </Border.Background>
+
+                    <local:OutlinedTextBlock Text="{Binding CurrentTimeOrCountdownString}"
+                                             StrokeThickness="{Binding OutlineThickness, Source={x:Static p:Settings.Default}, Mode=OneWay}"
+                                             TabularDigits="{Binding TabularDigits, Source={x:Static p:Settings.Default}, Mode=OneWay}"
+                                             TextWrapping="Wrap">
+
+                        <local:OutlinedTextBlock.Style>
+                            <Style TargetType="local:OutlinedTextBlock">
+                                <Setter Property="Stroke" Value="Transparent" />
+                                <Setter Property="Margin" Value="0" />
+                                <Setter Property="Fill">
+                                    <Setter.Value>
+                                        <SolidColorBrush Opacity="{Binding TextOpacity, Source={x:Static p:Settings.Default}, Mode=OneWay}"
+                                                         Color="{Binding TextColor, Source={x:Static p:Settings.Default}, Mode=OneWay}" />
+                                    </Setter.Value>
+                                </Setter>
+
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding BackgroundEnabled, Source={x:Static p:Settings.Default}, Mode=OneWay}"
+                                                 Value="False">
+                                        <DataTrigger.Setters>
+                                            <Setter Property="Stroke">
+                                                <Setter.Value>
+                                                    <SolidColorBrush Opacity="{Binding BackgroundOpacity, Source={x:Static p:Settings.Default}, Mode=OneWay}"
+                                                                     Color="{Binding OuterColor, Source={x:Static p:Settings.Default}, Mode=OneWay}" />
+                                                </Setter.Value>
+                                            </Setter>
+
+                                            <Setter Property="Margin" Value="{Binding OutlineThickness, Source={x:Static p:Settings.Default}, Mode=OneWay}" />
+                                        </DataTrigger.Setters>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsAlarmFlashing}"
+                                                 Value="True">
+                                        <Setter Property="Fill" Value="#FFFF3B2F" />
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding DropShadowEnabled, Source={x:Static p:Settings.Default}}" Value="True" />
+                                            <Condition Binding="{Binding AcrylicEnabled, Source={x:Static p:Settings.Default}}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Effect">
+                                            <Setter.Value>
+                                                <DropShadowEffect Color="Black"
+                                                                  BlurRadius="4"
+                                                                  ShadowDepth="1"
+                                                                  Opacity="0.65"
+                                                                  Direction="315" />
+                                            </Setter.Value>
+                                        </Setter>
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </local:OutlinedTextBlock.Style>
+                    </local:OutlinedTextBlock>
+                </Border>
+
+                <local:FlipClockView x:Name="FlipView">
+                    <local:FlipClockView.Style>
+                        <Style TargetType="local:FlipClockView">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding FlipClockMode, Source={x:Static p:Settings.Default}}"
+                                             Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </local:FlipClockView.Style>
+                </local:FlipClockView>
+            </Grid>
         </Viewbox>
 
         <StackPanel x:Name="HoverControlsPanel"

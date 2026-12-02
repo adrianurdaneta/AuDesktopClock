@@ -269,6 +269,29 @@
                         </StackPanel>
                     </GroupBox>
 
+                    <GroupBox Header="Modo Flip Clock (tarjetas abatibles)"
+                              Style="{StaticResource CardGroupBox}">
+                        <StackPanel Style="{StaticResource CardBodyPanel}">
+                            <CheckBox Content="Activar vista Flip Clock"
+                                      IsChecked="{Binding Settings.FlipClockMode, Mode=TwoWay}" />
+                            <TextBlock Text="Muestra la hora en tarjetas abatibles estilo Sense Flip Clock con animación de giro."
+                                       Margin="0,0,0,12"
+                                       Style="{StaticResource DescriptionTextBlock}" />
+
+                            <CheckBox Content="Mostrar segundos"
+                                      Margin="0,0,0,8"
+                                      IsChecked="{Binding Settings.FlipClockShowSeconds, Mode=TwoWay}"
+                                      IsEnabled="{Binding Settings.FlipClockMode}" />
+                            <CheckBox Content="Formato 12 horas (a. m. / p. m.)"
+                                      Margin="0,0,0,8"
+                                      IsChecked="{Binding Settings.FlipClockUse12Hour, Mode=TwoWay}"
+                                      IsEnabled="{Binding Settings.FlipClockMode}" />
+                            <CheckBox Content="Mostrar fecha debajo"
+                                      IsChecked="{Binding Settings.FlipClockShowDate, Mode=TwoWay}"
+                                      IsEnabled="{Binding Settings.FlipClockMode}" />
+                        </StackPanel>
+                    </GroupBox>
+
                     <GroupBox Header="{local:Loc SectionTypography}"
                               Style="{StaticResource CardGroupBox}">
                         <StackPanel Style="{StaticResource CardBodyPanel}">

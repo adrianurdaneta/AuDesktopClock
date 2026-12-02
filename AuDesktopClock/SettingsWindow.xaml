@@ -305,6 +305,52 @@
       </Setter>
     </Style>
 
+    <!-- Dark ListBox for location search results -->
+    <Style x:Key="DarkResultsListItem" TargetType="ListBoxItem">
+      <Setter Property="OverridesDefaultStyle" Value="True"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Foreground" Value="#EDEAE3"/>
+      <Setter Property="Padding" Value="10,7"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="Bd" CornerRadius="6" Background="Transparent" Padding="{TemplateBinding Padding}" Margin="2,1">
+              <ContentPresenter/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#2C2C30"/>
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#34343B"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="DarkResultsList" TargetType="ListBox">
+      <Setter Property="OverridesDefaultStyle" Value="True"/>
+      <Setter Property="Background" Value="#121214"/>
+      <Setter Property="BorderBrush" Value="#343438"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="ItemContainerStyle" Value="{StaticResource DarkResultsListItem}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBox">
+            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="4">
+              <ScrollViewer MaxHeight="168" VerticalScrollBarVisibility="Auto">
+                <ItemsPresenter/>
+              </ScrollViewer>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
   </Window.Resources>
 
   <Grid>
@@ -404,6 +450,43 @@
               <TextBlock Text="Elige una zona horaria específica o usa la hora local de Windows." Style="{StaticResource CardDescription}"/>
               <ComboBox x:Name="TimeZoneCombo" Style="{StaticResource DarkComboBox}" Margin="0,10,0,0"
                         DisplayMemberPath="DisplayName" SelectionChanged="TimeZoneCombo_SelectionChanged"/>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource SettingCard}">
+            <StackPanel>
+              <TextBlock Text="Idioma / Localización" Style="{StaticResource CardTitle}"/>
+              <TextBlock Text="Idioma usado para los días, meses y descripciones del clima." Style="{StaticResource CardDescription}"/>
+              <ComboBox x:Name="CultureCombo" Style="{StaticResource DarkComboBox}" Margin="0,10,0,0"
+                        DisplayMemberPath="DisplayName" SelectionChanged="CultureCombo_SelectionChanged"/>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource SettingCard}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                  <TextBlock Text="Formato de fecha" Style="{StaticResource CardTitle}"/>
+                  <TextBlock Text="Elige un estilo predefinido o define un patrón de .NET personalizado." Style="{StaticResource CardDescription}"/>
+                </StackPanel>
+                <TextBlock x:Name="DatePreviewText" Grid.Column="1" FontSize="12" FontWeight="SemiBold"
+                           Foreground="#F2B233" VerticalAlignment="Center"/>
+              </Grid>
+              <ComboBox x:Name="DateFormatCombo" Style="{StaticResource DarkComboBox}" Margin="0,10,0,0"
+                        DisplayMemberPath="DisplayName" SelectionChanged="DateFormatCombo_SelectionChanged"/>
+              <Grid x:Name="CustomDateFormatPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="CustomDateFormatBox" Style="{StaticResource PanelTextBox}" KeyDown="CustomDateFormatBox_KeyDown"/>
+                <Button Grid.Column="2" Content="Aplicar" Style="{StaticResource PanelButtonPrimary}" Click="ApplyCustomDateFormatButton_Click"/>
+              </Grid>
             </StackPanel>
           </Border>
 
@@ -510,6 +593,34 @@
           </Border>
 
           <Border Style="{StaticResource SettingCard}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                  <TextBlock Text="Transparencia del reloj" Style="{StaticResource CardTitle}"/>
+                  <TextBlock Text="Controla la opacidad del widget sobre el escritorio." Style="{StaticResource CardDescription}"/>
+                </StackPanel>
+                <TextBlock x:Name="OpacityValueText" Grid.Column="1" FontSize="14" FontWeight="SemiBold"
+                           Foreground="#F2B233" VerticalAlignment="Center"/>
+              </Grid>
+              <Grid Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="12"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Slider x:Name="OpacitySlider" Style="{StaticResource AmberSlider}"
+                        Minimum="0.25" Maximum="1.0" SmallChange="0.05" LargeChange="0.1" TickFrequency="0.05"
+                        ValueChanged="OpacitySlider_ValueChanged"/>
+                <Button Grid.Column="2" Content="100%" Style="{StaticResource PanelButton}" Click="ResetOpacityButton_Click"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource SettingCard}">
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
@@ -549,17 +660,47 @@
 
           <Border Style="{StaticResource SettingCard}">
             <StackPanel>
-              <TextBlock Text="Ciudad" Style="{StaticResource CardTitle}"/>
-              <TextBlock Text="Nombre de la ciudad para consultar el pronóstico (ej. Madrid, Caracas, Tokyo)." Style="{StaticResource CardDescription}"/>
+              <TextBlock Text="Ubicación geográfica" Style="{StaticResource CardTitle}"/>
+              <TextBlock x:Name="CurrentLocationText" Style="{StaticResource CardDescription}" Foreground="#F2B233"/>
               <Grid Margin="0,10,0,0">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="*"/>
                   <ColumnDefinition Width="8"/>
                   <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="WeatherCityBox" Style="{StaticResource PanelTextBox}" KeyDown="WeatherCityBox_KeyDown"/>
-                <Button Grid.Column="2" Content="Aplicar" Style="{StaticResource PanelButtonPrimary}" Click="ApplyWeatherCityButton_Click"/>
+                <TextBox x:Name="WeatherSearchBox" Style="{StaticResource PanelTextBox}" KeyDown="WeatherSearchBox_KeyDown"/>
+                <Button x:Name="SearchLocationButton" Grid.Column="2" Content="Buscar" Style="{StaticResource PanelButtonPrimary}" Click="SearchLocationButton_Click"/>
+                <Button x:Name="DetectLocationButton" Grid.Column="4" Content="Detectar ubicación" Style="{StaticResource PanelButton}" Click="DetectLocationButton_Click"/>
               </Grid>
+
+              <TextBlock x:Name="LocationSearchStatusText" FontSize="12" Foreground="#9A968E" Margin="0,8,0,0" Visibility="Collapsed"/>
+
+              <ListBox x:Name="LocationResultsList" Style="{StaticResource DarkResultsList}" Margin="0,8,0,0"
+                       Visibility="Collapsed" SelectionChanged="LocationResultsList_SelectionChanged">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding DisplayLabel}" Foreground="#EDEAE3" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Grid.Column="1" Foreground="#8C8880" FontSize="11.5" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <Run Text="{Binding Latitude, Mode=OneWay, StringFormat=F2}"/>
+                        <Run Text=", "/>
+                        <Run Text="{Binding Longitude, Mode=OneWay, StringFormat=F2}"/>
+                      </TextBlock>
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+
+              <StackPanel x:Name="RecentLocationsSection" Margin="0,10,0,0" Visibility="Collapsed">
+                <TextBlock Text="Recientes" FontSize="11.5" Foreground="#9A968E" Margin="0,0,0,6"/>
+                <WrapPanel x:Name="RecentLocationsPanel"/>
+              </StackPanel>
             </StackPanel>
           </Border>
 

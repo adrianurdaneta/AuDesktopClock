@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,10 +12,34 @@ namespace FlipClock;
 public partial class SettingsWindow : Window
 {
     private sealed record TimeZoneOption(string? Id, string DisplayName);
+    private sealed record CultureOption(string? Name, string DisplayName);
+    private sealed record DateFormatOption(string Key, string DisplayName);
+
+    private const string CustomDateFormatKey = "__custom__";
 
     private readonly ClockWindow _clock;
     private readonly List<TimeZoneOption> _timeZones = new();
+    private readonly List<CultureOption> _cultures = new()
+    {
+        new(null, $"Sistema (Windows — {CultureInfo.CurrentCulture.DisplayName})"),
+        new("es-ES", "Español (es-ES)"),
+        new("en-US", "Inglés (en-US)"),
+        new("fr-FR", "Francés (fr-FR)"),
+        new("de-DE", "Alemán (de-DE)"),
+        new("pt-BR", "Portugués (pt-BR)"),
+        new("it-IT", "Italiano (it-IT)"),
+    };
+    private readonly List<DateFormatOption> _dateFormats = new()
+    {
+        new("", "Clásico (MARTES · 02 DIC)"),
+        new("dd/MM/yyyy", "Corto (02/12/2026)"),
+        new("yyyy-MM-dd", "ISO (2026-12-02)"),
+        new("d MMM yyyy", "Compacto (2 DIC 2026)"),
+        new("dddd, d MMMM", "Largo (MARTES, 2 DICIEMBRE)"),
+        new(CustomDateFormatKey, "Personalizado…"),
+    };
     private bool _loading = true;
+    private CancellationTokenSource? _weatherSearchCts;
 
     internal SettingsWindow(ClockWindow clock)
     {
@@ -30,6 +55,8 @@ public partial class SettingsWindow : Window
         }
 
         PopulateTimeZones();
+        CultureCombo.ItemsSource = _cultures;
+        DateFormatCombo.ItemsSource = _dateFormats;
         PopulateAlarmCombos();
         LoadFromClock();
 
@@ -49,6 +76,8 @@ public partial class SettingsWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _weatherSearchCts?.Cancel();
+        _weatherSearchCts?.Dispose();
         App.NtpTimeService.StateChanged -= OnNtpStateChanged;
         App.WeatherService.WeatherUpdated -= OnWeatherUpdated;
         base.OnClosed(e);
@@ -80,6 +109,26 @@ public partial class SettingsWindow : Window
             ?? _timeZones[0];
         TimeZoneCombo.SelectedItem = selectedTz;
 
+        var selectedCulture = _cultures.FirstOrDefault(c => string.Equals(c.Name, s.CultureName, StringComparison.OrdinalIgnoreCase))
+            ?? _cultures[0];
+        CultureCombo.SelectedItem = selectedCulture;
+
+        var currentFormat = s.DateFormat ?? "";
+        var presetFormat = _dateFormats.FirstOrDefault(f => f.Key != CustomDateFormatKey && f.Key == currentFormat);
+        if (presetFormat != null)
+        {
+            DateFormatCombo.SelectedItem = presetFormat;
+            CustomDateFormatPanel.Visibility = Visibility.Collapsed;
+            CustomDateFormatBox.Text = "";
+        }
+        else
+        {
+            DateFormatCombo.SelectedItem = _dateFormats.Last();
+            CustomDateFormatPanel.Visibility = Visibility.Visible;
+            CustomDateFormatBox.Text = currentFormat;
+        }
+        UpdateDatePreview();
+
         NtpSwitch.IsChecked = s.UseNtpTime;
         NtpServerBox.Text = s.NtpServer;
 
@@ -88,12 +137,16 @@ public partial class SettingsWindow : Window
 
         ScaleSlider.Value = Math.Clamp(_clock.CurrentScale, ScaleSlider.Minimum, ScaleSlider.Maximum);
         ScaleValueText.Text = $"{Math.Round(_clock.CurrentScale * 100)}%";
+        OpacitySlider.Value = Math.Clamp(s.ClockOpacity, OpacitySlider.Minimum, OpacitySlider.Maximum);
+        OpacityValueText.Text = $"{Math.Round(OpacitySlider.Value * 100)}%";
         CompactSwitch.IsChecked = _clock.IsCompact;
 
         WeatherSwitch.IsChecked = s.ShowWeather;
-        WeatherCityBox.Text = s.WeatherCity;
+        WeatherSearchBox.Text = s.WeatherCity;
         TempCelsiusRadio.IsChecked = !s.WeatherFahrenheit;
         TempFahrenheitRadio.IsChecked = s.WeatherFahrenheit;
+        UpdateCurrentLocationText();
+        RebuildRecentLocations();
 
         AlarmSwitch.IsChecked = s.AlarmOn;
         AlarmHourCombo.SelectedIndex = Math.Clamp(s.AlarmHour, 0, 23);
@@ -153,14 +206,74 @@ public partial class SettingsWindow : Window
         if (weather.Current is { } snap)
         {
             var useF = _clock.CurrentSettings.WeatherFahrenheit;
+            var culture = ClockFace.ResolveCulture(_clock.CurrentSettings.CultureName);
             WeatherStatusText.Text =
-                $"{snap.City}: {snap.FormatCurrent(useF)} · {WeatherService.DescribeWmoCode(snap.WeatherCode)} · Máx/Mín {snap.FormatRange(useF)}";
+                $"{snap.City}: {snap.FormatCurrent(useF)} · {WeatherService.DescribeWmoCode(snap.WeatherCode, culture)} · Máx/Mín {snap.FormatRange(useF)}";
             return;
         }
 
         WeatherStatusText.Text = string.IsNullOrWhiteSpace(weather.LastError)
             ? $"Consultando clima para {weather.City}…"
             : $"No se pudo actualizar ({weather.LastError}).";
+    }
+
+    private void UpdateDatePreview()
+    {
+        var cultureName = (CultureCombo.SelectedItem as CultureOption)?.Name;
+        var formatKey = (DateFormatCombo.SelectedItem as DateFormatOption)?.Key ?? "";
+        var pattern = formatKey == CustomDateFormatKey ? CustomDateFormatBox.Text : formatKey;
+        var culture = ClockFace.ResolveCulture(cultureName);
+        var (primary, secondary) = ClockFace.FormatHeaderDate(DateTime.Now, culture, pattern);
+        DatePreviewText.Text = string.IsNullOrEmpty(secondary) ? primary : $"{primary} · {secondary}";
+    }
+
+    private void UpdateCurrentLocationText()
+    {
+        var s = _clock.CurrentSettings;
+        var label = string.IsNullOrWhiteSpace(s.WeatherRegion) ? s.WeatherCity : s.WeatherRegion;
+        CurrentLocationText.Text = s.WeatherLatitude.HasValue && s.WeatherLongitude.HasValue
+            ? $"Actual: {label} ({s.WeatherLatitude.Value:F2}, {s.WeatherLongitude.Value:F2})"
+            : $"Actual: {label}";
+    }
+
+    private void RebuildRecentLocations()
+    {
+        RecentLocationsPanel.Children.Clear();
+        var recents = _clock.CurrentSettings.RecentWeatherLocations;
+        if (recents.Count == 0)
+        {
+            RecentLocationsSection.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        RecentLocationsSection.Visibility = Visibility.Visible;
+        foreach (var loc in recents)
+        {
+            var btn = new Button
+            {
+                Content = loc.DisplayLabel,
+                Style = (Style)Application.Current.FindResource("PanelButton"),
+                Height = 28,
+                Padding = new Thickness(10, 0, 10, 0),
+                Margin = new Thickness(0, 0, 6, 6),
+                FontSize = 12,
+                Tag = loc,
+            };
+            btn.Click += (_, _) => SelectWeatherLocation(loc);
+            RecentLocationsPanel.Children.Add(btn);
+        }
+    }
+
+    private void SelectWeatherLocation(WeatherLocation loc)
+    {
+        _clock.SetWeatherLocation(loc, TempFahrenheitRadio.IsChecked == true);
+        WeatherSearchBox.Text = loc.Name;
+        LocationResultsList.Visibility = Visibility.Collapsed;
+        LocationResultsList.ItemsSource = null;
+        LocationSearchStatusText.Visibility = Visibility.Collapsed;
+        UpdateCurrentLocationText();
+        RebuildRecentLocations();
+        UpdateWeatherStatus();
     }
 
     // ---------- Reloj y hora ----------
@@ -182,6 +295,50 @@ public partial class SettingsWindow : Window
         if (_loading) return;
         if (TimeZoneCombo.SelectedItem is TimeZoneOption opt)
             _clock.SetTimeZone(opt.Id);
+    }
+
+    private void CultureCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        ApplyCultureAndDateFromUi();
+    }
+
+    private void DateFormatCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        if (DateFormatCombo.SelectedItem is DateFormatOption opt)
+        {
+            CustomDateFormatPanel.Visibility = opt.Key == CustomDateFormatKey ? Visibility.Visible : Visibility.Collapsed;
+            if (opt.Key == CustomDateFormatKey)
+            {
+                UpdateDatePreview();
+                CustomDateFormatBox.Focus();
+                return;
+            }
+            ApplyCultureAndDateFromUi();
+        }
+    }
+
+    private void CustomDateFormatBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && !_loading)
+            ApplyCultureAndDateFromUi();
+    }
+
+    private void ApplyCustomDateFormatButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        ApplyCultureAndDateFromUi();
+    }
+
+    private void ApplyCultureAndDateFromUi()
+    {
+        var cultureName = (CultureCombo.SelectedItem as CultureOption)?.Name;
+        var formatKey = (DateFormatCombo.SelectedItem as DateFormatOption)?.Key ?? "";
+        var pattern = formatKey == CustomDateFormatKey ? CustomDateFormatBox.Text : formatKey;
+        _clock.SetCultureAndDateFormat(cultureName, pattern);
+        UpdateDatePreview();
+        UpdateWeatherStatus();
     }
 
     private void NtpSwitch_Changed(object sender, RoutedEventArgs e)
@@ -248,6 +405,18 @@ public partial class SettingsWindow : Window
         _loading = false;
     }
 
+    private void OpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        OpacityValueText.Text = $"{Math.Round(e.NewValue * 100)}%";
+        if (_loading) return;
+        _clock.SetClockOpacity(e.NewValue);
+    }
+
+    private void ResetOpacityButton_Click(object sender, RoutedEventArgs e)
+    {
+        OpacitySlider.Value = 1.0;
+    }
+
     private void CompactSwitch_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
@@ -263,26 +432,137 @@ public partial class SettingsWindow : Window
         UpdateWeatherStatus();
     }
 
-    private void ApplyWeatherCityButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_loading) return;
-        _clock.SetWeatherConfig(WeatherCityBox.Text, TempFahrenheitRadio.IsChecked == true);
-        UpdateWeatherStatus();
-    }
-
-    private void WeatherCityBox_KeyDown(object sender, KeyEventArgs e)
+    private void WeatherSearchBox_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && !_loading)
+            _ = SearchWeatherLocationsAsync();
+    }
+
+    private void SearchLocationButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _ = SearchWeatherLocationsAsync();
+    }
+
+    private void DetectLocationButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _ = DetectWeatherLocationAsync();
+    }
+
+    private async Task SearchWeatherLocationsAsync()
+    {
+        var query = WeatherSearchBox.Text.Trim();
+        if (query.Length < 2)
         {
-            _clock.SetWeatherConfig(WeatherCityBox.Text, TempFahrenheitRadio.IsChecked == true);
-            UpdateWeatherStatus();
+            LocationSearchStatusText.Text = "Escribe al menos 2 letras para buscar una ciudad.";
+            LocationSearchStatusText.Visibility = Visibility.Visible;
+            LocationResultsList.Visibility = Visibility.Collapsed;
+            return;
         }
+
+        _weatherSearchCts?.Cancel();
+        _weatherSearchCts?.Dispose();
+        _weatherSearchCts = new CancellationTokenSource();
+        var token = _weatherSearchCts.Token;
+
+        SearchLocationButton.IsEnabled = false;
+        DetectLocationButton.IsEnabled = false;
+        LocationSearchStatusText.Text = $"Buscando «{query}»…";
+        LocationSearchStatusText.Visibility = Visibility.Visible;
+
+        try
+        {
+            var lang = ClockFace.ResolveCulture(_clock.CurrentSettings.CultureName).TwoLetterISOLanguageName;
+            var results = await WeatherService.SearchLocationsAsync(query, lang, token);
+            if (!IsLoaded || token.IsCancellationRequested) return;
+
+            if (results.Count == 0)
+            {
+                LocationResultsList.ItemsSource = null;
+                LocationResultsList.Visibility = Visibility.Collapsed;
+                LocationSearchStatusText.Text = $"No se encontraron resultados para «{query}».";
+            }
+            else
+            {
+                LocationResultsList.ItemsSource = results;
+                LocationResultsList.Visibility = Visibility.Visible;
+                LocationSearchStatusText.Text = "Selecciona la ubicación exacta de la lista:";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            if (!IsLoaded) return;
+            LocationResultsList.Visibility = Visibility.Collapsed;
+            LocationSearchStatusText.Text = $"Error al buscar ubicaciones: {ex.Message}";
+        }
+        finally
+        {
+            if (IsLoaded)
+            {
+                SearchLocationButton.IsEnabled = true;
+                DetectLocationButton.IsEnabled = true;
+            }
+        }
+    }
+
+    private async Task DetectWeatherLocationAsync()
+    {
+        _weatherSearchCts?.Cancel();
+        _weatherSearchCts?.Dispose();
+        _weatherSearchCts = new CancellationTokenSource();
+        var token = _weatherSearchCts.Token;
+
+        SearchLocationButton.IsEnabled = false;
+        DetectLocationButton.IsEnabled = false;
+        LocationSearchStatusText.Text = "Detectando ubicación aproximada por IP…";
+        LocationSearchStatusText.Visibility = Visibility.Visible;
+
+        try
+        {
+            var detected = await WeatherService.DetectLocationByIpAsync(token);
+            if (!IsLoaded || token.IsCancellationRequested) return;
+
+            if (detected == null)
+            {
+                LocationSearchStatusText.Text = "No se pudo detectar la ubicación automáticamente.";
+                return;
+            }
+
+            SelectWeatherLocation(detected);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            if (!IsLoaded) return;
+            LocationSearchStatusText.Text = $"Error al detectar ubicación: {ex.Message}";
+        }
+        finally
+        {
+            if (IsLoaded)
+            {
+                SearchLocationButton.IsEnabled = true;
+                DetectLocationButton.IsEnabled = true;
+            }
+        }
+    }
+
+    private void LocationResultsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        if (LocationResultsList.SelectedItem is WeatherLocation loc)
+            SelectWeatherLocation(loc);
     }
 
     private void TempUnitRadio_Checked(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
-        _clock.SetWeatherConfig(WeatherCityBox.Text, TempFahrenheitRadio.IsChecked == true);
+        _clock.SetWeatherConfig(_clock.CurrentSettings.WeatherCity, TempFahrenheitRadio.IsChecked == true);
         UpdateWeatherStatus();
     }
 

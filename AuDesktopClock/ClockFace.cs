@@ -331,8 +331,6 @@ internal sealed class ClockFace : Canvas
     /// </summary>
     public bool Compact { get; private set; }
 
-    private static readonly CultureInfo En = CultureInfo.GetCultureInfo("en-US");
-
     private readonly List<FlapModule> _digits = new();
     private FlapModule? _meridiem; // the AM/PM card, only on the 12-hour clock
     private SpacedText _weekday = null!, _date = null!, _alarmLabel = null!;
@@ -340,6 +338,7 @@ internal sealed class ClockFace : Canvas
     private WeatherIcon? _weatherIcon;
     private WeatherSnapshot? _lastWeather;
     private bool _lastFahrenheit;
+    private DateTime _lastTime = DateTime.Now;
     private PinButton _pin = null!;
     private BellButton _bell = null!;
     private Grip _grip = null!;
@@ -358,7 +357,41 @@ internal sealed class ClockFace : Canvas
     /// <summary>12-hour clock: hours 1 to 12 and a card that shows AM or PM.</summary>
     public bool Hour12 { get; private set; }
     public bool ShowWeather { get; private set; }
+    public CultureInfo DisplayCulture { get; private set; } = CultureInfo.CurrentCulture;
+    public string? DateFormat { get; private set; }
     public double DesignW { get; private set; }
+
+    public static CultureInfo ResolveCulture(string? cultureName)
+    {
+        if (string.IsNullOrWhiteSpace(cultureName))
+            return CultureInfo.CurrentCulture;
+
+        try { return CultureInfo.GetCultureInfo(cultureName.Trim()); }
+        catch (CultureNotFoundException) { return CultureInfo.CurrentCulture; }
+    }
+
+    public static (string Primary, string Secondary) FormatHeaderDate(DateTime now, CultureInfo culture, string? dateFormat)
+    {
+        if (string.IsNullOrWhiteSpace(dateFormat))
+            return (now.ToString("dddd", culture).ToUpper(culture), now.ToString("dd MMM", culture).ToUpper(culture));
+
+        try
+        {
+            return (now.ToString(dateFormat.Trim(), culture).ToUpper(culture), "");
+        }
+        catch (FormatException)
+        {
+            return (now.ToString("dddd", culture).ToUpper(culture), now.ToString("dd MMM", culture).ToUpper(culture));
+        }
+    }
+
+    public void SetDisplayCultureAndDateFormat(CultureInfo culture, string? dateFormat)
+    {
+        DisplayCulture = culture ?? CultureInfo.CurrentCulture;
+        DateFormat = string.IsNullOrWhiteSpace(dateFormat) ? null : dateFormat.Trim();
+        SetHeader(_lastTime);
+        ApplyWeatherVisuals();
+    }
     public double DesignH { get; private set; }
     public Rect Housing { get; private set; }
     public Rect PinRect { get; private set; }
@@ -588,7 +621,7 @@ internal sealed class ClockFace : Canvas
     /// </summary>
     private ImageSource ShadowImage()
     {
-        string key = $"{Seconds}/{Compact}/{Hour12}";
+        string key = $"{Seconds}/{Compact}/{Hour12}/{ShowWeather}";
         if (ShadowCache.TryGetValue(key, out var cached)) return cached;
 
         var c = new Canvas { Width = DesignW, Height = DesignH };
@@ -652,8 +685,9 @@ internal sealed class ClockFace : Canvas
         }
         else
         {
-            _weekday.Text = now.ToString("dddd", En).ToUpperInvariant();
-            _date.Text = now.ToString("dd MMM", En).ToUpperInvariant();
+            var (primary, secondary) = FormatHeaderDate(now, DisplayCulture, DateFormat);
+            _weekday.Text = primary;
+            _date.Text = secondary;
         }
         PlaceDate();
     }
@@ -736,7 +770,7 @@ internal sealed class ClockFace : Canvas
         if (_lastWeather is { } w)
         {
             _weatherCityText.Text = w.City;
-            _weatherCondText.Text = WeatherService.DescribeWmoCode(w.WeatherCode);
+            _weatherCondText.Text = WeatherService.DescribeWmoCode(w.WeatherCode, DisplayCulture);
             _weatherTempText.Text = w.FormatCurrent(_lastFahrenheit);
             _weatherRangeText.Text = w.FormatRange(_lastFahrenheit);
             _weatherIcon.Kind = WeatherService.MapWmoCode(w.WeatherCode, w.IsDay);
@@ -745,7 +779,8 @@ internal sealed class ClockFace : Canvas
         else
         {
             _weatherCityText.Text = App.WeatherService.City;
-            _weatherCondText.Text = "Cargando clima...";
+            bool english = DisplayCulture.TwoLetterISOLanguageName.Equals("en", StringComparison.OrdinalIgnoreCase);
+            _weatherCondText.Text = english ? "Loading weather..." : "Cargando clima...";
             _weatherTempText.Text = "--°";
             _weatherRangeText.Text = "";
             _weatherIcon.Visibility = Visibility.Collapsed;
@@ -812,6 +847,7 @@ internal sealed class ClockFace : Canvas
     /// <summary>Show a time. The first call after a build runs the board-style start-up shuffle.</summary>
     public void SetTime(DateTime now)
     {
+        _lastTime = now;
         SetHeader(now);
         string t = Cards(now.Hour, now.Minute, now.Second);
         char half = Half(now.Hour);
@@ -843,6 +879,7 @@ internal sealed class ClockFace : Canvas
     /// <summary>Show a time at once, no motion (used after switching the seconds on or off, and for test pictures).</summary>
     public void SetTimeInstant(DateTime now)
     {
+        _lastTime = now;
         SetHeader(now);
         _started = true;
         string t = Cards(now.Hour, now.Minute, now.Second);

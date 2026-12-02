@@ -18,6 +18,28 @@ public enum WeatherIconKind
     Storm,
 }
 
+public sealed record WeatherLocation(
+    string Name,
+    string? Admin1,
+    string? Country,
+    string? CountryCode,
+    double Latitude,
+    double Longitude)
+{
+    public string DisplayLabel
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(Name)) parts.Add(Name.Trim());
+            if (!string.IsNullOrWhiteSpace(Admin1) && !string.Equals(Admin1.Trim(), Name?.Trim(), StringComparison.OrdinalIgnoreCase))
+                parts.Add(Admin1.Trim());
+            if (!string.IsNullOrWhiteSpace(Country)) parts.Add(Country.Trim());
+            return string.Join(", ", parts);
+        }
+    }
+}
+
 public sealed record WeatherSnapshot(
     string City,
     double TempC,
@@ -48,7 +70,7 @@ public sealed class WeatherService : IDisposable
     private static readonly TimeSpan RetryInterval = TimeSpan.FromMinutes(5);
     private static readonly HttpClient SharedHttp = new() { Timeout = TimeSpan.FromSeconds(8) };
 
-    private readonly Func<string, CancellationToken, Task<WeatherSnapshot>> _fetchAsync;
+    private readonly Func<string, CancellationToken, Task<WeatherSnapshot>>? _customFetchAsync;
     private readonly string _cachePath;
     private readonly object _lock = new();
     private readonly Timer _timer;
@@ -61,7 +83,7 @@ public sealed class WeatherService : IDisposable
         Func<string, CancellationToken, Task<WeatherSnapshot>>? fetchAsync = null,
         string? cachePath = null)
     {
-        _fetchAsync = fetchAsync ?? FetchFromOpenMeteoAsync;
+        _customFetchAsync = fetchAsync;
         _cachePath = cachePath ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "AuDesktopClock",
@@ -71,12 +93,14 @@ public sealed class WeatherService : IDisposable
 
     public bool Enabled { get; private set; }
     public string City { get; private set; } = "Madrid";
+    public double? Latitude { get; private set; }
+    public double? Longitude { get; private set; }
     public WeatherSnapshot? Current { get; private set; }
     public string? LastError { get; private set; }
 
     public event EventHandler? WeatherUpdated;
 
-    public void Configure(bool enabled, string? city)
+    public void Configure(bool enabled, string? city, double? latitude = null, double? longitude = null)
     {
         var normalizedCity = string.IsNullOrWhiteSpace(city) ? "Madrid" : city.Trim();
 
@@ -89,10 +113,15 @@ public sealed class WeatherService : IDisposable
             CancelInFlightLocked();
 
             Enabled = enabled;
-            if (!string.Equals(City, normalizedCity, StringComparison.OrdinalIgnoreCase))
+            bool locationChanged = !string.Equals(City, normalizedCity, StringComparison.OrdinalIgnoreCase)
+                || Latitude != latitude
+                || Longitude != longitude;
+            if (locationChanged)
                 Current = null;
 
             City = normalizedCity;
+            Latitude = latitude;
+            Longitude = longitude;
 
             if (!enabled)
             {
@@ -115,6 +144,8 @@ public sealed class WeatherService : IDisposable
     {
         int generation;
         string city;
+        double? lat;
+        double? lon;
         CancellationTokenSource cts;
 
         lock (_lock)
@@ -126,13 +157,18 @@ public sealed class WeatherService : IDisposable
             _generation++;
             generation = _generation;
             city = City;
+            lat = Latitude;
+            lon = Longitude;
             _cts = new CancellationTokenSource();
             cts = _cts;
         }
 
         try
         {
-            var snapshot = await Task.Run(() => _fetchAsync(city, cts.Token), cts.Token).ConfigureAwait(false);
+            var snapshot = await Task.Run(() =>
+                _customFetchAsync != null
+                    ? _customFetchAsync(city, cts.Token)
+                    : FetchFromOpenMeteoAsync(city, lat, lon, cts.Token), cts.Token).ConfigureAwait(false);
 
             lock (_lock)
             {
@@ -206,21 +242,104 @@ public sealed class WeatherService : IDisposable
         _ => WeatherIconKind.Cloudy,
     };
 
-    public static string DescribeWmoCode(int code) => code switch
+    public static string DescribeWmoCode(int code, CultureInfo? culture = null)
     {
-        0 => "Despejado",
-        1 => "Mayormente despejado",
-        2 => "Poco nublado",
-        3 => "Nublado",
-        45 or 48 => "Niebla",
-        >= 51 and <= 57 => "Llovizna",
-        >= 61 and <= 67 => "Lluvia",
-        >= 71 and <= 77 => "Nieve",
-        >= 80 and <= 82 => "Chubascos",
-        85 or 86 => "Nieve",
-        >= 95 and <= 99 => "Tormenta",
-        _ => "Nublado",
-    };
+        bool english = culture != null && culture.TwoLetterISOLanguageName.Equals("en", StringComparison.OrdinalIgnoreCase);
+        if (english)
+        {
+            return code switch
+            {
+                0 => "Clear",
+                1 => "Mostly clear",
+                2 => "Partly cloudy",
+                3 => "Cloudy",
+                45 or 48 => "Fog",
+                >= 51 and <= 57 => "Drizzle",
+                >= 61 and <= 67 => "Rain",
+                >= 71 and <= 77 => "Snow",
+                >= 80 and <= 82 => "Showers",
+                85 or 86 => "Snow",
+                >= 95 and <= 99 => "Thunderstorm",
+                _ => "Cloudy",
+            };
+        }
+
+        return code switch
+        {
+            0 => "Despejado",
+            1 => "Mayormente despejado",
+            2 => "Poco nublado",
+            3 => "Nublado",
+            45 or 48 => "Niebla",
+            >= 51 and <= 57 => "Llovizna",
+            >= 61 and <= 67 => "Lluvia",
+            >= 71 and <= 77 => "Nieve",
+            >= 80 and <= 82 => "Chubascos",
+            85 or 86 => "Nieve",
+            >= 95 and <= 99 => "Tormenta",
+            _ => "Nublado",
+        };
+    }
+
+    public static IReadOnlyList<WeatherLocation> ParseGeocodingResultsJson(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array)
+            return Array.Empty<WeatherLocation>();
+
+        var list = new List<WeatherLocation>();
+        foreach (var item in results.EnumerateArray())
+        {
+            var name = item.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+            if (string.IsNullOrWhiteSpace(name)) continue;
+            var admin1 = item.TryGetProperty("admin1", out var a1) ? a1.GetString() : null;
+            var country = item.TryGetProperty("country", out var c) ? c.GetString() : null;
+            var countryCode = item.TryGetProperty("country_code", out var cc) ? cc.GetString() : null;
+            var lat = item.GetProperty("latitude").GetDouble();
+            var lon = item.GetProperty("longitude").GetDouble();
+            list.Add(new WeatherLocation(name, admin1, country, countryCode, lat, lon));
+        }
+        return list;
+    }
+
+    public static async Task<IReadOnlyList<WeatherLocation>> SearchLocationsAsync(
+        string query,
+        string language = "es",
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(query) || query.Trim().Length < 2)
+            return Array.Empty<WeatherLocation>();
+
+        var lang = string.IsNullOrWhiteSpace(language) ? "es" : language.Trim();
+        var url = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(query.Trim())}&count=8&language={Uri.EscapeDataString(lang)}&format=json";
+        var json = await SharedHttp.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        return ParseGeocodingResultsJson(json);
+    }
+
+    public static WeatherLocation? ParseIpLocationJson(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        if (root.TryGetProperty("success", out var ok) && ok.ValueKind == JsonValueKind.False)
+            return null;
+
+        var city = root.TryGetProperty("city", out var c) ? c.GetString() : null;
+        if (string.IsNullOrWhiteSpace(city))
+            return null;
+
+        var region = root.TryGetProperty("region", out var r) ? r.GetString() : null;
+        var country = root.TryGetProperty("country", out var co) ? co.GetString() : null;
+        var countryCode = root.TryGetProperty("country_code", out var cc) ? cc.GetString() : null;
+        var lat = root.GetProperty("latitude").GetDouble();
+        var lon = root.GetProperty("longitude").GetDouble();
+        return new WeatherLocation(city, region, country, countryCode, lat, lon);
+    }
+
+    public static async Task<WeatherLocation?> DetectLocationByIpAsync(CancellationToken cancellationToken = default)
+    {
+        var json = await SharedHttp.GetStringAsync("https://ipwho.is/", cancellationToken).ConfigureAwait(false);
+        return ParseIpLocationJson(json);
+    }
 
     public static (string Name, double Latitude, double Longitude)? ParseGeocodingJson(string json)
     {
@@ -252,19 +371,39 @@ public sealed class WeatherService : IDisposable
         return new WeatherSnapshot(city, tempC, highC, lowC, code, isDay, DateTimeOffset.UtcNow);
     }
 
-    private static async Task<WeatherSnapshot> FetchFromOpenMeteoAsync(string city, CancellationToken cancellationToken)
+    private static async Task<WeatherSnapshot> FetchFromOpenMeteoAsync(
+        string city,
+        double? latitude,
+        double? longitude,
+        CancellationToken cancellationToken)
     {
-        var geoUrl = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(city)}&count=1&language=es&format=json";
-        var geoJson = await SharedHttp.GetStringAsync(geoUrl, cancellationToken).ConfigureAwait(false);
-        var location = ParseGeocodingJson(geoJson)
-            ?? throw new InvalidOperationException($"City '{city}' not found.");
+        string resolvedName = city;
+        double latVal;
+        double lonVal;
 
-        var lat = location.Latitude.ToString(CultureInfo.InvariantCulture);
-        var lon = location.Longitude.ToString(CultureInfo.InvariantCulture);
+        if (latitude.HasValue && longitude.HasValue)
+        {
+            latVal = latitude.Value;
+            lonVal = longitude.Value;
+        }
+        else
+        {
+            var geoUrl = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(city)}&count=1&language=es&format=json";
+            var geoJson = await SharedHttp.GetStringAsync(geoUrl, cancellationToken).ConfigureAwait(false);
+            var location = ParseGeocodingJson(geoJson)
+                ?? throw new InvalidOperationException($"City '{city}' not found.");
+            if (!string.IsNullOrWhiteSpace(location.Name))
+                resolvedName = location.Name;
+            latVal = location.Latitude;
+            lonVal = location.Longitude;
+        }
+
+        var lat = latVal.ToString(CultureInfo.InvariantCulture);
+        var lon = lonVal.ToString(CultureInfo.InvariantCulture);
         var forecastUrl = $"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,is_day,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1";
         var forecastJson = await SharedHttp.GetStringAsync(forecastUrl, cancellationToken).ConfigureAwait(false);
 
-        return ParseForecastJson(forecastJson, string.IsNullOrWhiteSpace(location.Name) ? city : location.Name)
+        return ParseForecastJson(forecastJson, resolvedName)
             ?? throw new InvalidOperationException("Invalid forecast response.");
     }
 

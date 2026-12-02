@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using FlipClock;
 
@@ -99,5 +100,56 @@ public class WeatherServiceTests
             if (File.Exists(cachePath))
                 File.Delete(cachePath);
         }
+    }
+
+    [Fact]
+    public void ParseGeocodingResultsJson_ReturnsMultipleMatchesWithDisplayLabels()
+    {
+        const string json = """
+        {
+          "results": [
+            { "name": "Valencia", "admin1": "Comunidad Valenciana", "country": "España", "country_code": "ES", "latitude": 39.4697, "longitude": -0.3774 },
+            { "name": "Valencia", "admin1": "Carabobo", "country": "Venezuela", "country_code": "VE", "latitude": 10.162, "longitude": -68.0077 }
+          ]
+        }
+        """;
+
+        var results = WeatherService.ParseGeocodingResultsJson(json);
+
+        Assert.Equal(2, results.Count);
+        Assert.Equal("Valencia, Comunidad Valenciana, España", results[0].DisplayLabel);
+        Assert.Equal(39.4697, results[0].Latitude, 4);
+        Assert.Equal("Valencia, Carabobo, Venezuela", results[1].DisplayLabel);
+        Assert.Equal(-68.0077, results[1].Longitude, 4);
+    }
+
+    [Fact]
+    public void ParseIpLocationJson_HandlesValidAndFailedPayloads()
+    {
+        const string validJson = """
+        {
+          "success": true,
+          "city": "Madrid",
+          "region": "Madrid",
+          "country": "Spain",
+          "country_code": "ES",
+          "latitude": 40.4165,
+          "longitude": -3.7026
+        }
+        """;
+        var loc = WeatherService.ParseIpLocationJson(validJson);
+        Assert.NotNull(loc);
+        Assert.Equal("Madrid, Spain", loc.DisplayLabel);
+        Assert.Equal(40.4165, loc.Latitude, 4);
+
+        const string failedJson = """{ "success": false, "message": "reserved range" }""";
+        Assert.Null(WeatherService.ParseIpLocationJson(failedJson));
+    }
+
+    [Fact]
+    public void DescribeWmoCode_SupportsSpanishAndEnglish()
+    {
+        Assert.Equal("Tormenta", WeatherService.DescribeWmoCode(95, CultureInfo.GetCultureInfo("es-ES")));
+        Assert.Equal("Thunderstorm", WeatherService.DescribeWmoCode(95, CultureInfo.GetCultureInfo("en-US")));
     }
 }

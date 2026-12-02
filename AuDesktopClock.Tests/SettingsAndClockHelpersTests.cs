@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Xml.Linq;
@@ -43,6 +44,16 @@ public class SettingsAndClockHelpersTests
             ShowWeather = true,
             WeatherCity = "Caracas",
             WeatherFahrenheit = true,
+            WeatherLatitude = 10.488,
+            WeatherLongitude = -66.879,
+            WeatherRegion = "Caracas, Distrito Capital, Venezuela",
+            RecentWeatherLocations = new List<WeatherLocation>
+            {
+                new("Caracas", "Distrito Capital", "Venezuela", "VE", 10.488, -66.879),
+            },
+            ClockOpacity = 0.85,
+            CultureName = "es-ES",
+            DateFormat = "dd/MM/yyyy",
         };
 
         var json = JsonSerializer.Serialize(original);
@@ -66,6 +77,36 @@ public class SettingsAndClockHelpersTests
         Assert.True(restored.ShowWeather);
         Assert.Equal("Caracas", restored.WeatherCity);
         Assert.True(restored.WeatherFahrenheit);
+        Assert.Equal(10.488, restored.WeatherLatitude);
+        Assert.Equal(-66.879, restored.WeatherLongitude);
+        Assert.Equal("Caracas, Distrito Capital, Venezuela", restored.WeatherRegion);
+        Assert.Single(restored.RecentWeatherLocations);
+        Assert.Equal(0.85, restored.ClockOpacity);
+        Assert.Equal("es-ES", restored.CultureName);
+        Assert.Equal("dd/MM/yyyy", restored.DateFormat);
+    }
+
+    [Fact]
+    public void ClockFace_ResolveCultureAndFormatHeaderDate_WorkAcrossLocalesAndPatterns()
+    {
+        var es = ClockFace.ResolveCulture("es-ES");
+        var en = ClockFace.ResolveCulture("en-US");
+        var dt = new DateTime(2026, 12, 2);
+
+        var (esDay, esDate) = ClockFace.FormatHeaderDate(dt, es, null);
+        Assert.Equal("MIÉRCOLES", esDay);
+        Assert.Contains("02", esDate);
+
+        var (enDay, _) = ClockFace.FormatHeaderDate(dt, en, null);
+        Assert.Equal("WEDNESDAY", enDay);
+
+        var (custom, secondary) = ClockFace.FormatHeaderDate(dt, es, "yyyy-MM-dd");
+        Assert.Equal("2026-12-02", custom);
+        Assert.Equal("", secondary);
+
+        // Invalid pattern falls back cleanly instead of throwing
+        var (fallbackDay, _) = ClockFace.FormatHeaderDate(dt, en, "%");
+        Assert.Equal("WEDNESDAY", fallbackDay);
     }
 
     [Fact]

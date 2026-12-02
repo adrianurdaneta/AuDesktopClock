@@ -60,6 +60,15 @@ internal sealed class Settings
     public bool ShowWeather { get; set; }
     public string WeatherCity { get; set; } = "Madrid";
     public bool WeatherFahrenheit { get; set; }
+    public double? WeatherLatitude { get; set; }
+    public double? WeatherLongitude { get; set; }
+    public string? WeatherRegion { get; set; }
+    public List<WeatherLocation> RecentWeatherLocations { get; set; } = new();
+    public const int RecentWeatherLocationsKept = 5;
+
+    public double ClockOpacity { get; set; } = 1.0;
+    public string? CultureName { get; set; }
+    public string? DateFormat { get; set; }
 
     internal static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AuDesktopClock", "settings.json");
@@ -83,6 +92,10 @@ internal sealed class Settings
                     s.RecentColors.RemoveAll(c => !Hsv.TryHex(c, out _));
                     if (s.RecentColors.Count > RecentColorsKept)
                         s.RecentColors.RemoveRange(RecentColorsKept, s.RecentColors.Count - RecentColorsKept);
+                    s.ClockOpacity = double.IsNaN(s.ClockOpacity) ? 1.0 : Math.Clamp(s.ClockOpacity, 0.25, 1.0);
+                    s.RecentWeatherLocations ??= new();
+                    if (s.RecentWeatherLocations.Count > RecentWeatherLocationsKept)
+                        s.RecentWeatherLocations.RemoveRange(RecentWeatherLocationsKept, s.RecentWeatherLocations.Count - RecentWeatherLocationsKept);
                     return s;
                 }
             }

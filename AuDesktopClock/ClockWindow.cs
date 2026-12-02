@@ -71,6 +71,7 @@ internal sealed class ClockWindow : Window
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
         Topmost = _s.Topmost;
+        Opacity = Math.Clamp(_s.ClockOpacity, 0.25, 1.0);
 
         _timeZone = ResolveTimeZone(_s.TimeZoneId);
         _onNtpStateChanged = (_, _) => Dispatcher.BeginInvoke(Tick);
@@ -78,13 +79,14 @@ internal sealed class ClockWindow : Window
         App.NtpTimeService.Configure(_s.UseNtpTime, _s.NtpServer);
         _onWeatherUpdated = (_, _) => Dispatcher.BeginInvoke(ApplyWeather);
         App.WeatherService.WeatherUpdated += _onWeatherUpdated;
-        App.WeatherService.Configure(_s.ShowWeather, _s.WeatherCity);
+        App.WeatherService.Configure(_s.ShowWeather, _s.WeatherCity, _s.WeatherLatitude, _s.WeatherLongitude);
 
         _look = _s.Style == "white" ? Theme.White : Theme.Black;
         ApplyColors();
         _soundMode = _s.SoundMode is "off" or "hour" ? _s.SoundMode : "flip";
         ApplySoundMode();
         _face = new ClockFace(_s.Seconds, _s.Compact, _s.Hour12, _s.ShowWeather) { Pinned = _s.Topmost };
+        _face.SetDisplayCultureAndDateFormat(ClockFace.ResolveCulture(_s.CultureName), _s.DateFormat);
         ApplyWeather();
         _guardTimer.Tick += (_, _) => GuardTopmost();
         if (_s.Topmost) _guardTimer.Start();
@@ -262,11 +264,55 @@ internal sealed class ClockWindow : Window
 
     internal void SetWeatherConfig(string city, bool useFahrenheit)
     {
-        _s.WeatherCity = string.IsNullOrWhiteSpace(city) ? "Madrid" : city.Trim();
+        var normalized = string.IsNullOrWhiteSpace(city) ? "Madrid" : city.Trim();
+        if (!string.Equals(_s.WeatherCity, normalized, StringComparison.OrdinalIgnoreCase))
+        {
+            _s.WeatherLatitude = null;
+            _s.WeatherLongitude = null;
+            _s.WeatherRegion = null;
+        }
+        _s.WeatherCity = normalized;
         _s.WeatherFahrenheit = useFahrenheit;
         if (_s.ShowWeather)
-            App.WeatherService.Configure(true, _s.WeatherCity);
+            App.WeatherService.Configure(true, _s.WeatherCity, _s.WeatherLatitude, _s.WeatherLongitude);
         ApplyWeather();
+        SaveState();
+    }
+
+    internal void SetWeatherLocation(WeatherLocation location, bool useFahrenheit)
+    {
+        _s.WeatherCity = location.Name;
+        _s.WeatherRegion = location.DisplayLabel;
+        _s.WeatherLatitude = location.Latitude;
+        _s.WeatherLongitude = location.Longitude;
+        _s.WeatherFahrenheit = useFahrenheit;
+
+        _s.RecentWeatherLocations.RemoveAll(l =>
+            string.Equals(l.DisplayLabel, location.DisplayLabel, StringComparison.OrdinalIgnoreCase));
+        _s.RecentWeatherLocations.Insert(0, location);
+        if (_s.RecentWeatherLocations.Count > Settings.RecentWeatherLocationsKept)
+            _s.RecentWeatherLocations.RemoveRange(Settings.RecentWeatherLocationsKept,
+                _s.RecentWeatherLocations.Count - Settings.RecentWeatherLocationsKept);
+
+        if (_s.ShowWeather)
+            App.WeatherService.Configure(true, _s.WeatherCity, _s.WeatherLatitude, _s.WeatherLongitude);
+        ApplyWeather();
+        SaveState();
+    }
+
+    internal void SetClockOpacity(double opacity)
+    {
+        _s.ClockOpacity = Math.Clamp(opacity, 0.25, 1.0);
+        if (!_hiddenForFullScreen)
+            Opacity = _s.ClockOpacity;
+        SaveState();
+    }
+
+    internal void SetCultureAndDateFormat(string? cultureName, string? dateFormat)
+    {
+        _s.CultureName = string.IsNullOrWhiteSpace(cultureName) ? null : cultureName.Trim();
+        _s.DateFormat = string.IsNullOrWhiteSpace(dateFormat) ? null : dateFormat.Trim();
+        _face.SetDisplayCultureAndDateFormat(ClockFace.ResolveCulture(_s.CultureName), _s.DateFormat);
         SaveState();
     }
 
@@ -299,7 +345,7 @@ internal sealed class ClockWindow : Window
         ApplyScale();
         FitOnScreen();
         KeepVisible();
-        App.WeatherService.Configure(on, _s.WeatherCity);
+        App.WeatherService.Configure(on, _s.WeatherCity, _s.WeatherLatitude, _s.WeatherLongitude);
         ApplyWeather();
         SaveState();
     }
@@ -1286,7 +1332,7 @@ internal sealed class ClockWindow : Window
     {
         if (!_hiddenForFullScreen) return;
         _hiddenForFullScreen = false;
-        Opacity = 1;
+        Opacity = Math.Clamp(_s.ClockOpacity, 0.25, 1.0);
     }
 
     /// <summary>Change between the full clock and the compact one (cards only). The cards keep their size and their middle stays put.</summary>

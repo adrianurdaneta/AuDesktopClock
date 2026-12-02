@@ -30,7 +30,7 @@ Este documento consolida:
 | `BL-01` | [ ] | Alta | **Temporizador rápido y Cronómetro** | Presets rápidos de duración (5, 15, 25 min, personalizado) con pausar/reanudar/reiniciar y modo cronómetro desde el menú contextual/systray. | Análisis inicial |
 | `BL-02` | [ ] | Alta | **Ciclos Pomodoro + contador diario** | Bloques de enfoque y descanso configurables (ej. `25/5 min`) con transición automática y estadística ligera de bloques completados al día. | `AuFocusBar` |
 | `BL-03` | [x] | Alta | **Alarmas programables con parpadeo** | Alarma diaria configurable (hora, minuto, etiqueta) que hace parpadear el reloj en rojo al dispararse, se silencia con un clic y se detiene sola tras 1 minuto. | `flip-clock`, `AlarmClock`, `ClockApp` |
-| `BL-04` | [ ] | Media | **Control de volumen, duración y MP3** | Reemplazar `SoundPlayer` por `MediaPlayer` para controlar volumen independiente, duración de alarma, melodías integradas y soporte `.mp3`/`.wav`. | `AlarmClock`, `ClockApp` |
+| `BL-04` | [x] | Media | **Control de volumen, duración y MP3** | Reemplazado `SoundPlayer` por `MediaPlayer` (`AlertAudioPlayer`) con soporte `.wav`/`.mp3`/`.m4a`/`.wma`, volumen independiente (`0–100%`), duración máxima configurable y botón «Probar sonido». | `AlarmClock`, `ClockApp` |
 | `BL-05` | [ ] | Media | **Notificaciones flotantes en esquina** | Aviso visual discreto en la esquina inferior derecha cuando vence una alarma o cuenta atrás (útil con el audio silenciado). | `ClockApp`, Análisis inicial |
 | `BL-06` | [ ] | Media | **Banda de avisos inline junto al reloj** | Micro-banda no intrusiva pegada al reloj para avisos rápidos (*"NTP sin conexión"*, *"Hora copiada"*, *"Descanso terminado"*) que desaparece sola o al clic. | `AuFocusBar` |
 | `BL-07` | [-] | — | **Ahorro de CPU sin segundos** | *Descartado:* con el formato sin segundos el texto no cambia entre ticks y `PropertyChanged` no se dispara, así que despertar cada segundo no repinta nada; el ahorro sería ínfimo y pondría en riesgo la reafirmación de *Siempre encima* y la ocultación en pantalla completa, que dependen del tick de 1 s. | `flip-clock` |
@@ -103,7 +103,7 @@ Estado: `[x]` hecho, `[-]` descartado. Lo tomado de `flip-clock` se reimplement�
 |---|---|---|
 | 1 | `BL-14` imán al centro, `BL-22` selector de color, `BL-23` contraste automático (`BL-07` y `BL-35` descartados, ver tabla) | Hecha |
 | 2 | `BL-03` alarma con parpadeo, `BL-17` botones al pasar el ratón, `BL-13` anclar sobre la barra de tareas, `BL-16` redimensionar por bordes | Hecha |
-| 3 | `BL-04` volumen y MP3 con `MediaPlayer` y «clack» ligero opcional (sin el mezclador WASAPI de `flip-clock`) | Pendiente |
+| 3 | `BL-04` volumen y MP3 con `MediaPlayer` y «clack» ligero opcional (sin el mezclador WASAPI de `flip-clock`) | Hecha |
 | 4 | `BL-27` vista split-flap limitada a hora y minuto (segundos opcionales), con la estética del *Sense Flip Clock* de HTC: tarjetas claras, dígitos finos, «a. m.» pequeño, línea de fecha/lugar y segundo reloj para otra zona horaria | Pendiente |
 
 ---

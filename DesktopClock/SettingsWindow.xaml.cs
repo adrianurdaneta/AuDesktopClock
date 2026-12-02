@@ -115,23 +115,21 @@ public partial class SettingsWindow : Window
 
     private void PickColor(Action<Color> applyColor, Color currentColor)
     {
-        using var colorDialog = new System.Windows.Forms.ColorDialog
+        // The clock shows each color while it is being chosen, so Cancel puts the original back.
+        var picker = new ColorPickerWindow(currentColor, RecentColors.ToColors(ViewModel.Settings.RecentColors), applyColor)
         {
-            AllowFullOpen = true,
-            FullOpen = true,
-            Color = System.Drawing.Color.FromArgb(currentColor.A, currentColor.R, currentColor.G, currentColor.B)
+            Owner = this,
         };
 
-        if (colorDialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+        if (picker.ShowDialog() == true)
         {
-            return;
+            applyColor(picker.SelectedColor);
+            ViewModel.Settings.RecentColors = RecentColors.Add(ViewModel.Settings.RecentColors, picker.SelectedColor);
         }
-
-        applyColor(Color.FromArgb(
-            colorDialog.Color.A,
-            colorDialog.Color.R,
-            colorDialog.Color.G,
-            colorDialog.Color.B));
+        else
+        {
+            applyColor(currentColor);
+        }
     }
 
     private void Hyperlink_RequestNavigate(object sender, RequestNavigateEventArgs e)

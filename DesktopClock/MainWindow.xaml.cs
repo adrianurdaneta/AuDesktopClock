@@ -349,8 +349,23 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             case nameof(Settings.Default.BackgroundOpacity):
             case nameof(Settings.Default.BackgroundCornerRadius):
                 ApplyBackdrop();
+                ApplyAutoTextContrast();
+                break;
+
+            case nameof(Settings.Default.AutoTextContrast):
+                ApplyAutoTextContrast();
                 break;
         }
+    }
+
+    /// <summary>
+    /// Switches the text to light or dark when the option is on, so it stays readable on the background color.
+    /// </summary>
+    private static void ApplyAutoTextContrast()
+    {
+        var settings = Settings.Default;
+        if (ClockTheme.AutoTextColor(settings.AutoTextContrast, settings.BackgroundEnabled, settings.OuterColor, settings.TextColor) is { } text)
+            settings.TextColor = text;
     }
 
     /// <summary>

@@ -409,6 +409,13 @@
                                        Margin="0,0,0,16"
                                        Style="{StaticResource DescriptionTextBlock}" />
 
+                            <CheckBox Content="Contraste automático del texto"
+                                      IsChecked="{Binding Settings.AutoTextContrast, Mode=TwoWay}"
+                                      IsEnabled="{Binding Settings.BackgroundEnabled}" />
+                            <TextBlock Text="Cambia el texto a claro u oscuro según el color de fondo para que siempre se lea bien."
+                                       Margin="0,0,0,16"
+                                       Style="{StaticResource DescriptionTextBlock}" />
+
                             <CheckBox Content="Fondo traslúcido Acrylic (Windows 11)"
                                       IsChecked="{Binding Settings.AcrylicEnabled, Mode=TwoWay}"
                                       IsEnabled="{Binding Settings.BackgroundEnabled}" />

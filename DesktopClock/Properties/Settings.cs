@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
@@ -224,6 +225,16 @@ public sealed class Settings : INotifyPropertyChanged
     /// Whether to apply a native Windows Acrylic translucent backdrop when the background is enabled.
     /// </summary>
     public bool AcrylicEnabled { get; set; } = false;
+
+    /// <summary>
+    /// Whether the text color follows the background color, picking light or dark text for the best contrast.
+    /// </summary>
+    public bool AutoTextContrast { get; set; } = false;
+
+    /// <summary>
+    /// The last colors chosen in the color picker as "#RRGGBB", newest first, so one click brings a color back.
+    /// </summary>
+    public List<string> RecentColors { get; set; } = [];
 
     /// <summary>
     /// Color used for the background fill or the text outline, depending on the current appearance mode.

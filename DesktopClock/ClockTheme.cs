@@ -76,6 +76,19 @@ public sealed class ClockTheme
             backgroundEnabled: true, backgroundOpacity: 1, backgroundCornerRadius: 1, outlineThickness: 0.2);
 
     /// <summary>
+    /// The text color to switch to so text stays readable on the background, or null when nothing should change:
+    /// the option is off, the clock has no solid background to read against, or the text already has that color.
+    /// </summary>
+    public static Color? AutoTextColor(bool enabled, bool backgroundEnabled, Color background, Color currentText)
+    {
+        if (!enabled || !backgroundEnabled)
+            return null;
+
+        var readable = ReadableTextOn(background);
+        return readable == currentText ? null : readable;
+    }
+
+    /// <summary>
     /// White or near-black text, whichever stands out more on the given background, so a light accent like yellow still gets readable text.
     /// </summary>
     public static Color ReadableTextOn(Color background)

@@ -7,6 +7,7 @@ Este documento consolida:
 2. Las 10 ideas extraídas de los repositorios de referencia en GitHub.
 3. Las 10 ideas inspiradas en `AuFocusBar`.
 4. Las 5 mejoras adicionales extraídas exclusivamente de los repositorios de GitHub (`BL-08`, `BL-16`, `BL-17`, `BL-23`, `BL-35`).
+5. Peticiones propias posteriores (`BL-36` datos del clima).
 
 ---
 
@@ -20,7 +21,7 @@ Este documento consolida:
 
 ---
 
-## Backlog consolidado (35 ítems)
+## Backlog consolidado (36 ítems)
 
 ### 1. Tiempo, Alarmas y Productividad
 
@@ -76,6 +77,21 @@ Este documento consolida:
 | `BL-33` | [ ] | Media | **Scripts de publicación y *smoke test*** | Carpeta `scripts/` en PowerShell para publicar el `.exe` único, validar que arranca sin fallos tras publicar y capturar capturas limpias del reloj. | `AuFocusBar` |
 | `BL-34` | [ ] | Baja | **Comprobador de actualizaciones** | Consultar GitHub Releases bajo demanda o al iniciar (si se habilita) comparando con `FileVersion`. | Análisis inicial |
 | `BL-35` | [-] | — | **Reemplazo limpio al cambiar de carpeta** | *Descartado:* choca con el diseño de varios relojes, donde cada `.exe` copiado es un reloj independiente con su propio mutex y `.settings`. | **Nuevo:** `flip-clock` |
+
+### 5. Información en pantalla
+
+| ID | Estado | Prioridad | Funcionalidad / Mejora | Descripción | Origen |
+|---|---|---|---|---|---|
+| `BL-36` | [ ] | Media | **Datos del clima con iconos** | Mostrar junto al reloj ciudad, temperatura actual, mínima/máxima y estado (ej. «Despejado»), con icono según el estado y el día/noche (sol, luna, nubes, lluvia, nieve, tormenta, niebla). Ver notas de diseño abajo. | Petición del usuario (*Sense Flip Clock*) |
+
+**Notas de diseño de `BL-36`** (a validar al empezar):
+- **Fuente de datos:** [Open-Meteo](https://open-meteo.com/) (gratuita, sin clave de API, para uso no comercial). Devuelve temperatura, mín./máx. del día, código de estado WMO y si es de día; alcanza con una petición `forecast` más la búsqueda de ciudades (`geocoding`).
+- **Ubicación:** ciudad elegida a mano en ajustes (con buscador) y, opcionalmente, ubicación de Windows; sin permiso de ubicación se usa la ciudad manual.
+- **Iconos:** mapear el código WMO + día/noche a glifos de `Segoe Fluent Icons`/`Segoe MDL2 Assets` (ya presentes en Windows 10/11) o a un set vectorial propio; la elección se decide con una prueba visual de ambos.
+- **Presentación:** nueva línea o *subtítulo* bajo el reloj (se apoya en `BL-28`), con tokens nuevos para el formato (por ejemplo `{weather}`, `{temp}`, `{city}`) y opción de unidades °C/°F.
+- **Robustez:** petición asíncrona fuera del hilo de UI (como en NTP), actualización cada 30 min, caché en disco con la última lectura, y si falla se muestra el último dato con indicación de antigüedad, o nada, sin afectar al reloj.
+- **Privacidad:** solo se envían coordenadas aproximadas a Open-Meteo y solo con la opción activada (desactivada por defecto).
+- **Relación con otros ítems:** encaja con la vista del *Sense Flip Clock* de `BL-27` (fecha, lugar y clima bajo las tarjetas) y con el segundo reloj por zona horaria de `BL-19`.
 
 ---
 

@@ -102,13 +102,35 @@ public class WindowSnapperTests
         Assert.Equal(new Vector(-6, -3), offset);
     }
 
+    [Theory]
+    [InlineData(706, 500, 710, 500)] // Middle 956 is 4 left of the screen's middle (960): centered on x only.
+    [InlineData(300, 518, 300, 516)] // Middle 542 is 2 below the screen's middle (540): centered on y only.
+    [InlineData(1000, 518, 1000, 516)] // Far from the middle on x, so only y catches.
+    public void GetSnapOffset_NearScreenMiddle_CatchesEachAxisSeparately(double left, double top, double expectedLeft, double expectedTop)
+    {
+        var offset = WindowSnapper.GetSnapOffset(new Rect(left, top, 500, 48), Screen, WorkArea, [], 10);
+
+        Assert.Equal(expectedLeft, left + offset.X);
+        Assert.Equal(expectedTop, top + offset.Y);
+    }
+
+    [Fact]
+    public void GetSnapOffset_NearScreenMiddleOnBothAxes_Centers()
+    {
+        var window = new Rect(706, 518, 500, 48);
+
+        var offset = WindowSnapper.GetSnapOffset(window, Screen, WorkArea, [], 10);
+
+        Assert.Equal(new Vector(4, -2), offset);
+    }
+
     [Fact]
     public void GetSnapOffset_FarAlongTheSameLine_IgnoresClock()
     {
-        // Lined up with the clock's left edge, but far below it.
-        var clock = new Rect(700, 500, 370, 36);
+        // Lined up with the clock's left edge, but far below it. Placed away from the screen's middle so that doesn't catch instead.
+        var clock = new Rect(1000, 500, 370, 36);
 
-        var offset = WindowSnapper.GetSnapOffset(new Rect(704, 800, 500, 48), Screen, WorkArea, [clock], 10);
+        var offset = WindowSnapper.GetSnapOffset(new Rect(1004, 800, 500, 48), Screen, WorkArea, [clock], 10);
 
         Assert.Equal(default, offset);
     }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using DesktopClock.Properties;
@@ -11,7 +12,7 @@ using static DesktopClock.NativeMethods;
 namespace DesktopClock;
 
 /// <summary>
-/// Snaps a window being dragged to the edges of its screen, the taskbar and other docked bars, and other clocks.
+/// Snaps a window being dragged to the edges and the middle of its screen, the taskbar and other docked bars, and other clocks. Holding Ctrl while dragging turns snapping off.
 /// </summary>
 public static class WindowSnapper
 {
@@ -62,7 +63,10 @@ public static class WindowSnapper
                     var monitor = new MonitorInfo { cbSize = Marshal.SizeOf<MonitorInfo>() };
                     GetMonitorInfo(MonitorFromRect(ref rect, MONITOR_DEFAULTTONEAREST), ref monitor);
 
-                    snap = GetSnapOffset(rect.ToRect(), monitor.rcMonitor.ToRect(), monitor.rcWork.ToRect(), clocks, SnapDistance * VisualTreeHelper.GetDpi(window).DpiScaleX);
+                    // Holding Ctrl places the window freely, so it follows the mouse without catching on anything.
+                    snap = Keyboard.Modifiers.HasFlag(ModifierKeys.Control)
+                        ? default
+                        : GetSnapOffset(rect.ToRect(), monitor.rcMonitor.ToRect(), monitor.rcWork.ToRect(), clocks, SnapDistance * VisualTreeHelper.GetDpi(window).DpiScaleX);
                     rect.Offset(snap);
                     Marshal.StructureToPtr(rect, lParam, false);
                     handled = true;
@@ -90,6 +94,10 @@ public static class WindowSnapper
             y = Closest(y, area.Top - window.Top, area.Bottom - window.Bottom);
         }
 
+        // The window's middle also catches on the middle of the screen, on each axis separately, which makes centering easy.
+        x = Closest(x, CenterOf(screen.Left, screen.Right) - CenterOf(window.Left, window.Right));
+        y = Closest(y, CenterOf(screen.Top, screen.Bottom) - CenterOf(window.Top, window.Bottom));
+
         foreach (var clock in clocks)
         {
             // Only clocks alongside the window count, so one far away on the same line doesn't pull it.
@@ -105,6 +113,8 @@ public static class WindowSnapper
             Math.Abs(x) <= distance && window.Left + x < screen.Right && window.Right + x > screen.Left ? x : 0,
             Math.Abs(y) <= distance && window.Top + y < screen.Bottom && window.Bottom + y > screen.Top ? y : 0);
     }
+
+    private static double CenterOf(double start, double end) => (start + end) / 2;
 
     private static double Closest(double current, params double[] offsets)
     {

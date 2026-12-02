@@ -10,6 +10,7 @@ Fork de uso personal basado en [Flip Clock](https://github.com/harrycat1494/flip
 - **Sonido mecánico real:** mezcla WASAPI de baja latencia con 8 muestras reales de solapa (`Assets/flap1..8.wav`), configurable (*cada giro*, *a la hora en punto* o *apagado*).
 - **Alarma integrada:** ajuste directo sobre las tarjetas con flechas, parpadeo en rojo al sonar, silenciado con clic y parada automática tras 1 minuto.
 - **Sincronización NTP con fallback:** cliente SNTPv4 asíncrono (`pool.ntp.org` o servidor en `settings.json`) con retorno automático a la hora del sistema si no hay conexión.
+- **Datos del clima estilo *Sense Flip Clock*:** consulta gratuita sin API key a Open-Meteo (ciudad, estado, icono vectorial día/noche, temperatura actual y máx./mín. en °C o °F) con caché local en disco.
 - **Systray y barra de tareas limpia:** icono en la bandeja del sistema (clic izquierdo trae al frente, doble clic alterna *Click-Through*, clic derecho abre el menú) y ocultación garantizada de la barra de tareas y `Alt+Tab`.
 - **Integración con el escritorio:** *Always on top* con pin rápido, anclaje compacto sobre la barra de tareas (*Put on the taskbar*), imán al centro de pantalla (mantén `Ctrl` para mover libremente), redimensionado arrastrando bordes/esquinas y ocultación en pantalla completa.
 

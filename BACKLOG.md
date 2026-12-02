@@ -76,7 +76,7 @@ Este documento consolida el estado actual sobre la nueva base exacta de Flip Clo
 
 | ID | Estado | Prioridad | Funcionalidad / Mejora | Descripción | Origen |
 |---|---|---|---|---|---|
-| `BL-36` | [ ] | Media | **Datos del clima con iconos** | Mostrar junto al reloj ciudad, temperatura actual, mínima/máxima y estado (ej. «Despejado»), con icono según el estado y el día/noche (sol, luna, nubes, lluvia, nieve, tormenta, niebla). Ver notas de diseño abajo. | Petición del usuario (*Sense Flip Clock*) |
+| `BL-36` | [x] | Media | **Datos del clima con iconos** | Implementado con Open-Meteo (`WeatherService`), caché en disco, iconos vectoriales (`WeatherIcon`) y pie estilo *Sense Flip Clock* en `ClockFace` (ciudad, estado, icono día/noche, temperatura y máx./mín. en °C/°F). | Petición del usuario (*Sense Flip Clock*) |
 
 **Notas de diseño de `BL-36`** (a validar al empezar):
 - **Fuente de datos:** [Open-Meteo](https://open-meteo.com/) (gratuita, sin clave de API, para uso no comercial). Devuelve temperatura, mín./máx. del día, código de estado WMO y si es de día; alcanza con una petición `forecast` más la búsqueda de ciudades (`geocoding`).

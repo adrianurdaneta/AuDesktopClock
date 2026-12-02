@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="AuDesktopClock.Tests/AuDesktopClock.Tests.csproj" />
+  <Project Path="AuDesktopClock/AuDesktopClock.csproj" />
+</Solution>

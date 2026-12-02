@@ -1,23 +1,17 @@
 # AuDesktopClock — Backlog de Mejoras y Funcionalidades
 
-Fork de uso personal basado en [DesktopClock](https://github.com/danielchalmers/DesktopClock), ejecutándose sobre **.NET 11 (`net11.0-windows`) / WPF**.
+Fork de uso personal basado directamente en [Flip Clock](https://github.com/harrycat1494/flip-clock) (licencia MIT), ejecutándose sobre **.NET 11 (`net11.0-windows`) / WPF**. *(La versión anterior basada en DesktopClock se conserva en la rama `archive/desktopclock-base`).*
 
-Este documento consolida:
-1. Las 10 propuestas iniciales de evolución del proyecto.
-2. Las 10 ideas extraídas de los repositorios de referencia en GitHub.
-3. Las 10 ideas inspiradas en `AuFocusBar`.
-4. Las 5 mejoras adicionales extraídas exclusivamente de los repositorios de GitHub (`BL-08`, `BL-16`, `BL-17`, `BL-23`, `BL-35`).
-5. Peticiones propias posteriores (`BL-36` datos del clima).
+Este documento consolida el estado actual sobre la nueva base exacta de Flip Clock y las próximas mejoras planificadas (como `BL-36` datos del clima con iconos estilo *Sense Flip Clock*).
 
 ---
 
-## Completado recientemente
+## Completado recientemente (Base Flip Clock + .NET 11)
 
-- [x] **Migración a .NET 11 (`net11.0-windows`)** — Eliminación de `Costura.Fody`, publicación nativa *single-file* y activación de `System.Globalization.UseNls` para mantener el formato regional exacto de Windows (`BL-30`).
-- [x] **Systray por defecto y oculto en taskbar** — `ShowInTaskbar = false` por defecto en `Settings` y `MainWindow`, manteniendo el icono activo en la bandeja del sistema.
-- [x] **Sincronización de hora NTP (SNTPv4) con fallback automático** — Cliente UDP SNTPv4 asíncrono (`NtpTimeService`) con DNS no bloqueante, resincronización periódica y retorno automático a la hora del sistema si falla.
-- [x] **Acabado visual Windows 11** — Dígitos tabulares (`TabularDigits`), fondo traslúcido nativo **Acrylic** (`WindowBackdrop`), sombra proyectada configurable (`DropShadowEnabled`) y corrección de fuentes condensadas con negrita como `Arial Narrow` + `Bold` (`BL-20`).
-- [x] **Rediseño UI/UX de Configuración** — Navegación real por 5 páginas (*Reloj y Hora*, *Cuenta atrás*, *Apariencia*, *Ventana*, *Alertas y Atajos*) eliminando secciones de distribución pública.
+- [x] **Base exacta de `flip-clock`** — Motor vectorial completo de solapas (`Flaps.cs`, `ClockFace.cs`), carcasa con grano, modo compacto automático, selector de color HSV de 3 partes, sonido WASAPI (`flap1..8.wav`), alarma con parpadeo, botones pin/campana en hover, anclaje sobre taskbar y redimensionado por bordes (`BL-03`, `BL-13`, `BL-14`, `BL-16`, `BL-17`, `BL-22`, `BL-23`, `BL-27`, `BL-28`).
+- [x] **Migración a .NET 11 (`net11.0-windows`)** — `PublishSingleFile` nativo y `System.Globalization.UseNls=true` (`BL-30`).
+- [x] **Sincronización de hora NTP (SNTPv4) con fallback automático** — Cliente UDP SNTPv4 asíncrono (`NtpTimeService`) con opciones en el menú contextual y retorno automático a la hora del sistema si falla.
+- [x] **Icono en Systray, Click-Through y Zona Horaria** — Icono en bandeja (`H.NotifyIcon.Wpf`) con doble clic para alternar *Click-Through* (`WS_EX_TRANSPARENT`) y soporte de `TimeZoneId` en `settings.json`.
 
 ---
 

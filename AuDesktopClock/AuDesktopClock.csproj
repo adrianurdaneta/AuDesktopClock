@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>AuDesktopClock</AssemblyName>
+    <RootNamespace>FlipClock</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\flipclock.ico</ApplicationIcon>
+    <Product>AuDesktopClock</Product>
+    <AssemblyTitle>AuDesktopClock</AssemblyTitle>
+    <Description>A split-flap clock for the Windows desktop with NTP sync and systray support</Description>
+    <Company>AuDesktopClock</Company>
+    <Copyright>Copyright (c) 2026 Flip Clock contributors &amp; AuDesktopClock. MIT licence.</Copyright>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- a clock sits idle all day: prefer a small memory footprint over throughput -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <TieredPGO>false</TieredPGO>
+    <Version>2.0.0</Version>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- Folder with the flap sounds. To build with your own: -p:FlapDir=path\to\folder
+         (WAV files, mono, 16 bit, 44.1 kHz, plain 44-byte header). -->
+    <FlapDir Condition="'$(FlapDir)' == ''">Assets\flap</FlapDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="H.NotifyIcon.Wpf" Version="2.4.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\flipclock.ico" />
+    <!-- eight single clacks cut from a real split-flap recording (CC0), see THIRD-PARTY-NOTICES.md -->
+    <EmbeddedResource Include="$(FlapDir)\*.wav" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.Globalization.UseNls" Value="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>AuDesktopClock.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+</Project>

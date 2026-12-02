@@ -617,6 +617,50 @@
                 <!-- 5. Alertas y Atajos -->
                 <StackPanel x:Name="AlertsPage"
                             Visibility="Collapsed">
+                    <GroupBox Header="Alarma diaria"
+                              Style="{StaticResource CardGroupBox}">
+                        <StackPanel Style="{StaticResource CardBodyPanel}">
+                            <CheckBox Content="Activar alarma diaria"
+                                      IsChecked="{Binding Settings.AlarmEnabled, Mode=TwoWay}" />
+                            <TextBlock Text="Suena a la hora indicada y hace parpadear el reloj en rojo. Haz clic en el reloj para silenciarla (se detiene sola tras 1 minuto)."
+                                       Margin="0,0,0,16"
+                                       Style="{StaticResource DescriptionTextBlock}" />
+
+                            <Grid Margin="0,0,0,16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Hora"
+                                               Style="{StaticResource LabelTextBlock}" />
+                                    <ComboBox Width="76"
+                                              ItemsSource="{Binding AlarmHours}"
+                                              SelectedValue="{Binding Settings.AlarmHour, Mode=TwoWay}"
+                                              SelectedValuePath="Value"
+                                              DisplayMemberPath="Name" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Minuto"
+                                               Style="{StaticResource LabelTextBlock}" />
+                                    <ComboBox Width="76"
+                                              ItemsSource="{Binding AlarmMinutes}"
+                                              SelectedValue="{Binding Settings.AlarmMinute, Mode=TwoWay}"
+                                              SelectedValuePath="Value"
+                                              DisplayMemberPath="Name" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="Etiqueta (opcional)"
+                                               Style="{StaticResource LabelTextBlock}" />
+                                    <TextBox Text="{Binding Settings.AlarmLabel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </GroupBox>
+
                     <GroupBox Header="{local:Loc SectionAlerts}"
                               Style="{StaticResource CardGroupBox}">
                         <StackPanel Style="{StaticResource CardBodyPanel}">

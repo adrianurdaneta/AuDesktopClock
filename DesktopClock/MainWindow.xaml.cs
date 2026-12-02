@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Media;
 using System.Runtime.InteropServices;
@@ -9,6 +10,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using DesktopClock.Properties;
 using DesktopClock.Utilities;
 using H.NotifyIcon;
@@ -34,6 +36,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private FullscreenHideManager _fullscreenHideManager;
     private DesktopPinner _desktopPinner;
     private readonly WheelNotches _wheelNotches = new();
+    private readonly DailyAlarm _dailyAlarm = new();
+    private ResizeEdge _resizeEdge;
+    private System.Windows.Point _resizeStartScreenPoint;
+    private int _resizeStartHeight;
+    private double _resizeStartWidth;
+    private double _resizeStartLeft;
+    private double _resizeStartTop;
+    private double _resizeStartRight;
+    private double _resizeStartBottom;
 
 #pragma warning disable CS0067 // The event 'MainWindow.PropertyChanged' is never used. Handled by Fody.
     public event PropertyChangedEventHandler PropertyChanged;
@@ -44,9 +55,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     /// </summary>
     public string CurrentTimeOrCountdownString { get; set; }
 
+    public bool IsAlarmRinging { get; set; }
+    public bool IsAlarmFlashing { get; set; }
+
     // The menu shared by the clock and the tray icon binds to these.
     public ICommand CopyToClipboardCommand { get; }
     public ICommand HideForNowCommand { get; }
+    public ICommand ToggleTaskbarDockCommand { get; }
     public ICommand OpenSettingsWindowCommand { get; }
     public ICommand OpenReleasesPageCommand { get; }
     public ICommand OpenIssueTrackerCommand { get; }
@@ -56,6 +71,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         CopyToClipboardCommand = new RelayCommand(CopyToClipboard);
         HideForNowCommand = new RelayCommand(HideForNow);
+        ToggleTaskbarDockCommand = new RelayCommand(ToggleTaskbarDock);
         OpenSettingsWindowCommand = new RelayCommand(OpenSettingsWindow);
         OpenReleasesPageCommand = new RelayCommand(OpenReleasesPage);
         OpenIssueTrackerCommand = new RelayCommand(OpenIssueTracker);
@@ -309,13 +325,28 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
             case nameof(Settings.Default.ClickThrough):
                 this.SetClickThrough(Settings.Default.ClickThrough);
+                UpdateHoverControlsVisibility();
                 break;
 
             // Always on top and Pin to desktop pull the clock in opposite directions, so turning one on turns the other off.
             case nameof(Settings.Default.Topmost):
                 if (Settings.Default.Topmost)
                     Settings.Default.PinToDesktop = false;
+                else if (Settings.Default.DockedOnTaskbar)
+                    UndockFromTaskbar();
                 UpdateDesktopPinner();
+                UpdateHoverControlsVisibility();
+                break;
+
+            case nameof(Settings.Default.AlarmEnabled):
+                if (!Settings.Default.AlarmEnabled)
+                    SilenceAlarm();
+                UpdateHoverControlsVisibility();
+                break;
+
+            case nameof(Settings.Default.Height):
+            case nameof(Settings.Default.DockedOnTaskbar):
+                UpdateHoverControlsVisibility();
                 break;
 
             case nameof(Settings.Default.PinToDesktop):
@@ -377,6 +408,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void SystemClockTimer_SecondChanged(object sender, DateTimeOffset second)
     {
         UpdateTimeString(second);
+
+        ProcessDailyAlarm(second);
 
         TryShiftPixels(second);
 
@@ -509,9 +542,35 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void Window_MouseDown(object sender, MouseButtonEventArgs e)
     {
-        // Drag the window to move it. DragMove throws if the left button isn't down anymore, which can happen with touch or pen input, so check it first.
-        if (e.ChangedButton == MouseButton.Left && Settings.Default.DragToMove && Mouse.LeftButton == MouseButtonState.Pressed)
+        if (e.ChangedButton == MouseButton.Left && IsAlarmRinging)
         {
+            SilenceAlarm();
+            e.Handled = true;
+            return;
+        }
+
+        // Drag an edge or corner to resize, or drag the body to move it.
+        if (e.ChangedButton == MouseButton.Left && Settings.Default.DragToMove && !Settings.Default.DockedOnTaskbar && Mouse.LeftButton == MouseButtonState.Pressed)
+        {
+            var edge = EdgeResizer.HitTestEdge(e.GetPosition(this), new Size(ActualWidth, ActualHeight));
+            if (edge != ResizeEdge.None)
+            {
+                _resizeEdge = edge;
+                _resizeStartScreenPoint = PointToScreen(e.GetPosition(this));
+                _resizeStartHeight = Settings.Default.Height;
+                _resizeStartWidth = ActualWidth;
+                _resizeStartLeft = Left;
+                _resizeStartTop = Top;
+                _resizeStartRight = Left + ActualWidth;
+                _resizeStartBottom = Top + ActualHeight;
+
+                PixelShifter?.ClearShift(this);
+                _systemClockTimer.Stop();
+                CaptureMouse();
+                e.Handled = true;
+                return;
+            }
+
             // Pause time updates to maintain placement.
             PixelShifter?.ClearShift(this);
             _systemClockTimer.Stop();
@@ -531,6 +590,210 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
             _systemClockTimer.Start();
         }
+    }
+
+    private void Window_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_resizeEdge != ResizeEdge.None && IsMouseCaptured)
+        {
+            var currentScreen = PointToScreen(e.GetPosition(this));
+            var dpi = VisualTreeHelper.GetDpi(this);
+            var delta = new Vector(
+                (currentScreen.X - _resizeStartScreenPoint.X) / Math.Max(1d, dpi.DpiScaleX),
+                (currentScreen.Y - _resizeStartScreenPoint.Y) / Math.Max(1d, dpi.DpiScaleY));
+
+            var newHeight = EdgeResizer.ComputeResizedHeight(_resizeStartHeight, _resizeEdge, delta, _resizeStartWidth);
+            if (newHeight != Settings.Default.Height)
+            {
+                Settings.Default.Height = newHeight;
+                UpdateLayout();
+
+                if (_resizeEdge is ResizeEdge.Left or ResizeEdge.TopLeft or ResizeEdge.BottomLeft)
+                    Left = _resizeStartRight - ActualWidth;
+
+                if (_resizeEdge is ResizeEdge.Top or ResizeEdge.TopLeft or ResizeEdge.TopRight)
+                    Top = _resizeStartBottom - ActualHeight;
+            }
+
+            return;
+        }
+
+        if (Settings.Default.DragToMove && !Settings.Default.DockedOnTaskbar && !Settings.Default.ClickThrough)
+        {
+            var edge = EdgeResizer.HitTestEdge(e.GetPosition(this), new Size(ActualWidth, ActualHeight));
+            Cursor = EdgeResizer.GetCursor(edge);
+        }
+        else
+        {
+            Cursor = null;
+        }
+    }
+
+    private void Window_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_resizeEdge != ResizeEdge.None && IsMouseCaptured)
+        {
+            ReleaseMouseCapture();
+            FinishEdgeResize();
+        }
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        if (_resizeEdge != ResizeEdge.None)
+            FinishEdgeResize();
+    }
+
+    private void FinishEdgeResize()
+    {
+        _resizeEdge = ResizeEdge.None;
+        Cursor = null;
+        PixelShifter?.UpdateBasePosition(this);
+        Settings.Default.Placement = this.GetPlacement();
+        UpdateTimeString();
+        _systemClockTimer.Start();
+    }
+
+    private void Window_MouseEnter(object sender, MouseEventArgs e) => UpdateHoverControlsVisibility();
+
+    private void Window_MouseLeave(object sender, MouseEventArgs e)
+    {
+        if (_resizeEdge == ResizeEdge.None)
+            Cursor = null;
+
+        UpdateHoverControlsVisibility();
+    }
+
+    private void PinHoverButton_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        Settings.Default.Topmost = !Settings.Default.Topmost;
+    }
+
+    private void BellHoverButton_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (IsAlarmRinging)
+            SilenceAlarm();
+        else
+            Settings.Default.AlarmEnabled = !Settings.Default.AlarmEnabled;
+    }
+
+    private void UpdateHoverControlsVisibility()
+    {
+        var show = (IsMouseOver || IsAlarmRinging) &&
+                   Settings.Default.Height >= 36 &&
+                   !Settings.Default.ClickThrough &&
+                   !Settings.Default.DockedOnTaskbar;
+
+        HoverControlsPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+
+        PinHoverButton.Foreground = new SolidColorBrush(Settings.Default.Topmost
+            ? Color.FromRgb(0xF5, 0xA6, 0x23)
+            : Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF));
+        PinHoverButton.ToolTip = Settings.Default.Topmost ? "Siempre encima: activado" : "Siempre encima: desactivado";
+
+        BellHoverButton.Foreground = new SolidColorBrush(IsAlarmRinging
+            ? Color.FromRgb(0xFF, 0x3B, 0x2F)
+            : Settings.Default.AlarmEnabled
+                ? Color.FromRgb(0xF5, 0xA6, 0x23)
+                : Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF));
+        BellHoverButton.ToolTip = IsAlarmRinging
+            ? "Silenciar alarma"
+            : Settings.Default.AlarmEnabled
+                ? $"Alarma: {DailyAlarm.FormatTime(Settings.Default.AlarmHour, Settings.Default.AlarmMinute)}"
+                : "Activar alarma diaria";
+    }
+
+    private void ProcessDailyAlarm(DateTimeOffset second)
+    {
+        var state = _dailyAlarm.Tick(second, _timeZone, Settings.Default.AlarmEnabled, Settings.Default.AlarmHour, Settings.Default.AlarmMinute);
+        if (state == AlarmTickState.Idle)
+            return;
+
+        if (state is AlarmTickState.Started or AlarmTickState.Ringing && second.Second % 2 == 0)
+            PlayAlarmBeep();
+
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            IsAlarmRinging = _dailyAlarm.IsRinging;
+            IsAlarmFlashing = _dailyAlarm.FlashOn;
+            UpdateHoverControlsVisibility();
+        }));
+    }
+
+    private void SilenceAlarm()
+    {
+        _dailyAlarm.Silence();
+        IsAlarmRinging = false;
+        IsAlarmFlashing = false;
+        UpdateHoverControlsVisibility();
+    }
+
+    private void PlayAlarmBeep()
+    {
+        try
+        {
+            var path = FileUtil.UnquotePath(Settings.Default.WavFilePath);
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+            {
+                var player = _soundPlayer ??= new(path);
+                player.Play();
+                return;
+            }
+        }
+        catch
+        {
+        }
+
+        System.Media.SystemSounds.Exclamation.Play();
+    }
+
+    private void ToggleTaskbarDock()
+    {
+        if (Settings.Default.DockedOnTaskbar)
+            UndockFromTaskbar();
+        else
+            DockToTaskbar();
+    }
+
+    private void DockToTaskbar()
+    {
+        if (!TaskbarDocker.TryGetTaskbarRect(this, out var taskbarRect))
+            return;
+
+        Settings.Default.PreTaskbarHeight = Settings.Default.Height;
+        Settings.Default.PreTaskbarPlacement = this.GetPlacement();
+        Settings.Default.Topmost = true;
+        Settings.Default.DockedOnTaskbar = true;
+        Settings.Default.Height = TaskbarDocker.ComputeCompactHeight(taskbarRect.Height);
+
+        UpdateLayout();
+        var target = TaskbarDocker.ComputeTaskbarClockRect(taskbarRect, new Size(ActualWidth, ActualHeight));
+        Left = target.Left;
+        Top = target.Top;
+    }
+
+    private void UndockFromTaskbar()
+    {
+        Settings.Default.DockedOnTaskbar = false;
+
+        if (Settings.Default.PreTaskbarHeight > 0)
+        {
+            Settings.Default.Height = Settings.Default.PreTaskbarHeight;
+            Settings.Default.PreTaskbarHeight = 0;
+        }
+
+        UpdateLayout();
+
+        if (!Settings.Default.PreTaskbarPlacement.Equals(default(WindowPlacement)))
+        {
+            this.RestorePlacement(Settings.Default.PreTaskbarPlacement);
+            Settings.Default.PreTaskbarPlacement = default;
+        }
+
+        PixelShifter?.UpdateBasePosition(this);
     }
 
     private void Window_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -562,6 +825,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         // Apply click-through setting.
         this.SetClickThrough(Settings.Default.ClickThrough);
         ApplyBackdrop();
+        UpdateHoverControlsVisibility();
+
+        if (Settings.Default.DockedOnTaskbar && TaskbarDocker.TryGetTaskbarRect(this, out var taskbarRect))
+        {
+            UpdateLayout();
+            var docked = TaskbarDocker.ComputeTaskbarClockRect(taskbarRect, new Size(ActualWidth, ActualHeight));
+            Left = docked.Left;
+            Top = docked.Top;
+        }
 
         UpdateTimeString();
         _systemClockTimer.Start();

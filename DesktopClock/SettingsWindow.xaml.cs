@@ -342,7 +342,12 @@ public sealed class SettingsWindowViewModel : INotifyPropertyChanged
             new(ClockLayer.Normal, Loc.Get("LayerNormal")),
             new(ClockLayer.PinToDesktop, Loc.Get("PinToDesktop")),
         ];
+        AlarmHours = Enumerable.Range(0, 24).Select(h => new SettingOption(h, $"{h:00}")).ToList();
+        AlarmMinutes = Enumerable.Range(0, 60).Select(m => new SettingOption(m, $"{m:00}")).ToList();
     }
+
+    public IList<SettingOption> AlarmHours { get; }
+    public IList<SettingOption> AlarmMinutes { get; }
 
     /// <summary>
     /// Starts fetching the system lists in the background so they're ready by the time the settings window binds to them.

@@ -460,6 +460,41 @@ public sealed class Settings : INotifyPropertyChanged
     public bool PlaySoundOnCountdown { get; set; } = true;
 
     /// <summary>
+    /// Whether the daily alarm is enabled.
+    /// </summary>
+    public bool AlarmEnabled { get; set; } = false;
+
+    /// <summary>
+    /// Hour (0-23) when the daily alarm triggers.
+    /// </summary>
+    public int AlarmHour { get; set; } = 7;
+
+    /// <summary>
+    /// Minute (0-59) when the daily alarm triggers.
+    /// </summary>
+    public int AlarmMinute { get; set; } = 0;
+
+    /// <summary>
+    /// Optional label for the daily alarm.
+    /// </summary>
+    public string AlarmLabel { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Whether the clock is currently docked compactly over the Windows taskbar.
+    /// </summary>
+    public bool DockedOnTaskbar { get; set; } = false;
+
+    /// <summary>
+    /// Height saved before docking onto the taskbar, so undocking restores it.
+    /// </summary>
+    public int PreTaskbarHeight { get; set; } = 0;
+
+    /// <summary>
+    /// Placement saved before docking onto the taskbar, so undocking restores it.
+    /// </summary>
+    public WindowPlacement PreTaskbarPlacement { get; set; }
+
+    /// <summary>
     /// Persisted width of the settings window.
     /// </summary>
     /// <remarks>

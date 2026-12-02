@@ -23,6 +23,10 @@
         MouseDown="Window_MouseDown"
         MouseDoubleClick="Window_MouseDoubleClick"
         MouseWheel="Window_MouseWheel"
+        MouseMove="Window_MouseMove"
+        MouseLeftButtonUp="Window_MouseLeftButtonUp"
+        MouseEnter="Window_MouseEnter"
+        MouseLeave="Window_MouseLeave"
         SourceInitialized="Window_SourceInitialized"
         ContentRendered="Window_ContentRendered"
         Closing="Window_Closing"
@@ -83,6 +87,11 @@
                           IsChecked="{Binding Layer, Source={x:Static p:Settings.Default}, Converter={local:ChoiceConverter}, ConverterParameter={x:Static p:ClockLayer.PinToDesktop}, Mode=TwoWay}" />
             </MenuItem>
 
+            <MenuItem Command="{Binding ToggleTaskbarDockCommand}"
+                      Header="Anclar sobre la barra de tareas"
+                      IsCheckable="True"
+                      IsChecked="{Binding DockedOnTaskbar, Source={x:Static p:Settings.Default}, Mode=OneWay}" />
+
             <MenuItem Command="{Binding OpenSettingsWindowCommand}"
                       Header="{local:Loc MenuSettings}">
                 <MenuItem.Icon>
@@ -125,92 +134,130 @@
                         MenuActivation="LeftOrRightClick" />
     </Window.Resources>
 
-    <Viewbox Height="{Binding Height, Source={x:Static p:Settings.Default}, Mode=OneWay}">
-        <Viewbox.Style>
-            <Style TargetType="Viewbox">
-                <Setter Property="Margin" Value="0" />
-                <Style.Triggers>
-                    <MultiDataTrigger>
-                        <MultiDataTrigger.Conditions>
-                            <Condition Binding="{Binding DropShadowEnabled, Source={x:Static p:Settings.Default}}" Value="True" />
-                            <Condition Binding="{Binding AcrylicEnabled, Source={x:Static p:Settings.Default}}" Value="False" />
-                        </MultiDataTrigger.Conditions>
-                        <Setter Property="Margin" Value="10" />
-                        <Setter Property="Effect">
-                            <Setter.Value>
-                                <DropShadowEffect Color="Black"
-                                                  BlurRadius="10"
-                                                  ShadowDepth="2"
-                                                  Opacity="0.65"
-                                                  Direction="315" />
-                            </Setter.Value>
-                        </Setter>
-                    </MultiDataTrigger>
-                </Style.Triggers>
-            </Style>
-        </Viewbox.Style>
-        <Border CornerRadius="{Binding BackgroundCornerRadius, Source={x:Static p:Settings.Default}, Mode=OneWay}"
-                Padding="1,0,1,0">
-            <Border.Background>
-                <!-- Falls back to the solid outer color when the background image is missing or unreadable, so the clock is never left with an invisible background. -->
-                <MultiBinding Converter="{local:BackgroundBrushConverter}">
-                    <Binding Path="BackgroundEnabled" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
-                    <Binding Path="BackgroundImagePath" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
-                    <Binding Path="OuterColor" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
-                    <Binding Path="BackgroundOpacity" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
-                    <Binding Path="BackgroundImageStretch" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
-                    <Binding Path="AcrylicEnabled" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
-                </MultiBinding>
-            </Border.Background>
+    <Grid>
+        <Viewbox Height="{Binding Height, Source={x:Static p:Settings.Default}, Mode=OneWay}">
+            <Viewbox.Style>
+                <Style TargetType="Viewbox">
+                    <Setter Property="Margin" Value="0" />
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding DropShadowEnabled, Source={x:Static p:Settings.Default}}" Value="True" />
+                                <Condition Binding="{Binding AcrylicEnabled, Source={x:Static p:Settings.Default}}" Value="False" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Margin" Value="10" />
+                            <Setter Property="Effect">
+                                <Setter.Value>
+                                    <DropShadowEffect Color="Black"
+                                                      BlurRadius="10"
+                                                      ShadowDepth="2"
+                                                      Opacity="0.65"
+                                                      Direction="315" />
+                                </Setter.Value>
+                            </Setter>
+                        </MultiDataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Viewbox.Style>
+            <Border CornerRadius="{Binding BackgroundCornerRadius, Source={x:Static p:Settings.Default}, Mode=OneWay}"
+                    Padding="1,0,1,0">
+                <Border.Background>
+                    <!-- Falls back to the solid outer color when the background image is missing or unreadable, so the clock is never left with an invisible background. -->
+                    <MultiBinding Converter="{local:BackgroundBrushConverter}">
+                        <Binding Path="BackgroundEnabled" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
+                        <Binding Path="BackgroundImagePath" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
+                        <Binding Path="OuterColor" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
+                        <Binding Path="BackgroundOpacity" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
+                        <Binding Path="BackgroundImageStretch" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
+                        <Binding Path="AcrylicEnabled" Source="{x:Static p:Settings.Default}" Mode="OneWay" />
+                    </MultiBinding>
+                </Border.Background>
 
-            <local:OutlinedTextBlock Text="{Binding CurrentTimeOrCountdownString}"
-                                     StrokeThickness="{Binding OutlineThickness, Source={x:Static p:Settings.Default}, Mode=OneWay}"
-                                     TabularDigits="{Binding TabularDigits, Source={x:Static p:Settings.Default}, Mode=OneWay}"
-                                     TextWrapping="Wrap">
+                <local:OutlinedTextBlock Text="{Binding CurrentTimeOrCountdownString}"
+                                         StrokeThickness="{Binding OutlineThickness, Source={x:Static p:Settings.Default}, Mode=OneWay}"
+                                         TabularDigits="{Binding TabularDigits, Source={x:Static p:Settings.Default}, Mode=OneWay}"
+                                         TextWrapping="Wrap">
 
-                <local:OutlinedTextBlock.Fill>
-                    <SolidColorBrush Opacity="{Binding TextOpacity, Source={x:Static p:Settings.Default}, Mode=OneWay}"
-                                     Color="{Binding TextColor, Source={x:Static p:Settings.Default}, Mode=OneWay}" />
-                </local:OutlinedTextBlock.Fill>
+                    <local:OutlinedTextBlock.Style>
+                        <Style TargetType="local:OutlinedTextBlock">
+                            <Setter Property="Stroke" Value="Transparent" />
+                            <Setter Property="Margin" Value="0" />
+                            <Setter Property="Fill">
+                                <Setter.Value>
+                                    <SolidColorBrush Opacity="{Binding TextOpacity, Source={x:Static p:Settings.Default}, Mode=OneWay}"
+                                                     Color="{Binding TextColor, Source={x:Static p:Settings.Default}, Mode=OneWay}" />
+                                </Setter.Value>
+                            </Setter>
 
-                <local:OutlinedTextBlock.Style>
-                    <Style TargetType="local:OutlinedTextBlock">
-                        <Setter Property="Stroke" Value="Transparent" />
-                        <Setter Property="Margin" Value="0" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding BackgroundEnabled, Source={x:Static p:Settings.Default}, Mode=OneWay}"
+                                             Value="False">
+                                    <DataTrigger.Setters>
+                                        <Setter Property="Stroke">
+                                            <Setter.Value>
+                                                <SolidColorBrush Opacity="{Binding BackgroundOpacity, Source={x:Static p:Settings.Default}, Mode=OneWay}"
+                                                                 Color="{Binding OuterColor, Source={x:Static p:Settings.Default}, Mode=OneWay}" />
+                                            </Setter.Value>
+                                        </Setter>
 
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding BackgroundEnabled, Source={x:Static p:Settings.Default}, Mode=OneWay}"
-                                         Value="False">
-                                <DataTrigger.Setters>
-                                    <Setter Property="Stroke">
+                                        <Setter Property="Margin" Value="{Binding OutlineThickness, Source={x:Static p:Settings.Default}, Mode=OneWay}" />
+                                    </DataTrigger.Setters>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsAlarmFlashing}"
+                                             Value="True">
+                                    <Setter Property="Fill" Value="#FFFF3B2F" />
+                                </DataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding DropShadowEnabled, Source={x:Static p:Settings.Default}}" Value="True" />
+                                        <Condition Binding="{Binding AcrylicEnabled, Source={x:Static p:Settings.Default}}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Effect">
                                         <Setter.Value>
-                                            <SolidColorBrush Opacity="{Binding BackgroundOpacity, Source={x:Static p:Settings.Default}, Mode=OneWay}"
-                                                             Color="{Binding OuterColor, Source={x:Static p:Settings.Default}, Mode=OneWay}" />
+                                            <DropShadowEffect Color="Black"
+                                                              BlurRadius="4"
+                                                              ShadowDepth="1"
+                                                              Opacity="0.65"
+                                                              Direction="315" />
                                         </Setter.Value>
                                     </Setter>
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </local:OutlinedTextBlock.Style>
+                </local:OutlinedTextBlock>
+            </Border>
+        </Viewbox>
 
-                                    <Setter Property="Margin" Value="{Binding OutlineThickness, Source={x:Static p:Settings.Default}, Mode=OneWay}" />
-                                </DataTrigger.Setters>
-                            </DataTrigger>
-                            <MultiDataTrigger>
-                                <MultiDataTrigger.Conditions>
-                                    <Condition Binding="{Binding DropShadowEnabled, Source={x:Static p:Settings.Default}}" Value="True" />
-                                    <Condition Binding="{Binding AcrylicEnabled, Source={x:Static p:Settings.Default}}" Value="True" />
-                                </MultiDataTrigger.Conditions>
-                                <Setter Property="Effect">
-                                    <Setter.Value>
-                                        <DropShadowEffect Color="Black"
-                                                          BlurRadius="4"
-                                                          ShadowDepth="1"
-                                                          Opacity="0.65"
-                                                          Direction="315" />
-                                    </Setter.Value>
-                                </Setter>
-                            </MultiDataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </local:OutlinedTextBlock.Style>
-            </local:OutlinedTextBlock>
-        </Border>
-    </Viewbox>
+        <StackPanel x:Name="HoverControlsPanel"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="4"
+                    Visibility="Collapsed">
+            <Button x:Name="PinHoverButton"
+                    Width="20"
+                    Height="20"
+                    Padding="0"
+                    Margin="0,0,2,0"
+                    Background="#77000000"
+                    BorderThickness="0"
+                    FontFamily="Segoe MDL2 Assets"
+                    FontSize="11"
+                    Content="&#xE718;"
+                    Cursor="Hand"
+                    Click="PinHoverButton_Click" />
+            <Button x:Name="BellHoverButton"
+                    Width="20"
+                    Height="20"
+                    Padding="0"
+                    Background="#77000000"
+                    BorderThickness="0"
+                    FontFamily="Segoe MDL2 Assets"
+                    FontSize="11"
+                    Content="&#xEA8F;"
+                    Cursor="Hand"
+                    Click="BellHoverButton_Click" />
+        </StackPanel>
+    </Grid>
 </Window>

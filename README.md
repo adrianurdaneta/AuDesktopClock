@@ -11,6 +11,7 @@ Fork de uso personal basado en [Flip Clock](https://github.com/harrycat1494/flip
 - **Alarma integrada:** ajuste directo sobre las tarjetas con flechas, parpadeo en rojo al sonar, silenciado con clic y parada automática tras 1 minuto.
 - **Sincronización NTP con fallback:** cliente SNTPv4 asíncrono (`pool.ntp.org` o servidor en `settings.json`) con retorno automático a la hora del sistema si no hay conexión.
 - **Datos del clima estilo *Sense Flip Clock*:** consulta gratuita sin API key a Open-Meteo (ciudad, estado, icono vectorial día/noche, temperatura actual y máx./mín. en °C o °F) con caché local en disco.
+- **Pantalla de configuración moderna:** ventana dedicada (`Configuración…` en el menú contextual o desde el *systray*) con estética oscura y acento ámbar, organizada por secciones (*Reloj y hora*, *Apariencia*, *Clima*, *Alarma y sonido*, *Ventana y sistema*) con cambios en vivo.
 - **Systray y barra de tareas limpia:** icono en la bandeja del sistema (clic izquierdo trae al frente, doble clic alterna *Click-Through*, clic derecho abre el menú) y ocultación garantizada de la barra de tareas y `Alt+Tab`.
 - **Integración con el escritorio:** *Always on top* con pin rápido, anclaje compacto sobre la barra de tareas (*Put on the taskbar*), imán al centro de pantalla (mantén `Ctrl` para mover libremente), redimensionado arrastrando bordes/esquinas y ocultación en pantalla completa.
 
@@ -39,7 +40,7 @@ dotnet publish ./AuDesktopClock/AuDesktopClock.csproj -o publish/x64 -c Release 
 
 ## Estructura del repositorio
 
-- [AuDesktopClock/](AuDesktopClock/) — Aplicación WPF principal (`ClockWindow`, `ClockFace`, `Flaps`, `FlapSound`, `ColorWindow`, `NtpTimeService`, `Settings`, `Assets/`).
+- [AuDesktopClock/](AuDesktopClock/) — Aplicación WPF principal (`ClockWindow`, `ClockFace`, `Flaps`, `FlapSound`, `ColorWindow`, `SettingsWindow`, `NtpTimeService`, `WeatherService`, `Settings`, `Assets/`).
 - [AuDesktopClock.Tests/](AuDesktopClock.Tests/) — Suite de pruebas unitarias con xUnit (`net11.0-windows`).
 - [BACKLOG.md](BACKLOG.md) — Backlog de mejoras futuras (incluyendo `BL-36` datos del clima con iconos estilo *Sense Flip Clock*).
 - [LICENSE](LICENSE) y [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) — Licencia MIT y avisos de terceros.

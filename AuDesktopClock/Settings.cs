@@ -61,8 +61,10 @@ internal sealed class Settings
     public string WeatherCity { get; set; } = "Madrid";
     public bool WeatherFahrenheit { get; set; }
 
-    private static string FilePath => Path.Combine(
+    internal static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AuDesktopClock", "settings.json");
+
+    internal static string FolderPath => Path.GetDirectoryName(FilePath)!;
 
     public static Settings Load()
     {

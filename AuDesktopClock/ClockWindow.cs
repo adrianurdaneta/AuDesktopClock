@@ -47,6 +47,7 @@ internal sealed class ClockWindow : Window
     private TaskbarIcon? _trayIcon;
     private Theme _look = Theme.Black; // black or white; Look.T is this look, perhaps with another frame colour
     private ColorWindow? _colorWindow;
+    private SettingsWindow? _settingsWindow;
     private bool _setting, _ringing;
     private int _ringLeft;
     private string _lastRung = "";
@@ -183,6 +184,7 @@ internal sealed class ClockWindow : Window
         SystemEvents.TimeChanged -= _onTime;
         SystemEvents.PowerModeChanged -= _onPower;
         _trayIcon?.Dispose();
+        _settingsWindow?.Close();
         base.OnClosed(e);
     }
 
@@ -192,7 +194,102 @@ internal sealed class ClockWindow : Window
             _face.SetWeather(App.WeatherService.Current, _s.WeatherFahrenheit);
     }
 
-    private void SetShowWeather(bool on)
+    internal Settings CurrentSettings => _s;
+    internal double CurrentScale => _scale;
+    internal bool IsCompact => _face.Compact;
+    internal bool IsOnTaskbar => OnTaskbar;
+    internal bool IsWhiteStyle => _look == Theme.White;
+    internal bool IsAutostartEnabled => AutostartOn();
+
+    internal void OpenSettings()
+    {
+        if (_settingsWindow != null)
+        {
+            if (_settingsWindow.WindowState == WindowState.Minimized)
+                _settingsWindow.WindowState = WindowState.Normal;
+            _settingsWindow.Activate();
+            return;
+        }
+
+        var w = new SettingsWindow(this);
+        _settingsWindow = w;
+        w.Closed += (_, _) => _settingsWindow = null;
+        w.Show();
+        w.Activate();
+    }
+
+    internal void SetTimeZone(string? timeZoneId)
+    {
+        _s.TimeZoneId = string.IsNullOrWhiteSpace(timeZoneId) ? null : timeZoneId;
+        _timeZone = ResolveTimeZone(_s.TimeZoneId);
+        _face.SetTimeInstant(CurrentClockTime());
+        SaveState();
+        Tick();
+    }
+
+    internal void SetNtp(bool useNtp, string? server)
+    {
+        _s.UseNtpTime = useNtp;
+        _s.NtpServer = string.IsNullOrWhiteSpace(server) ? NtpTimeService.DefaultServer : server.Trim();
+        App.NtpTimeService.Configure(_s.UseNtpTime, _s.NtpServer);
+        SaveState();
+    }
+
+    internal void SetScale(double scale)
+    {
+        _scale = Math.Clamp(scale, MinScale, MaxScale);
+        ApplyScale();
+        KeepVisible();
+        SaveState();
+    }
+
+    internal void SetCompact(bool compact)
+    {
+        if (_setting || _face.Compact == compact) return;
+        SwitchLayout(compact);
+        KeepVisible();
+        SaveState();
+    }
+
+    internal void SetAlarmTime(int hour, int minute)
+    {
+        _s.AlarmHour = Math.Clamp(hour, 0, 23);
+        _s.AlarmMinute = Math.Clamp(minute, 0, 59);
+        _face.SetAlarm(_s.AlarmOn, _s.AlarmHour, _s.AlarmMinute);
+        SaveState();
+        Tick();
+    }
+
+    internal void SetWeatherConfig(string city, bool useFahrenheit)
+    {
+        _s.WeatherCity = string.IsNullOrWhiteSpace(city) ? "Madrid" : city.Trim();
+        _s.WeatherFahrenheit = useFahrenheit;
+        if (_s.ShowWeather)
+            App.WeatherService.Configure(true, _s.WeatherCity);
+        ApplyWeather();
+        SaveState();
+    }
+
+    internal void SetClickThrough(bool on)
+    {
+        _s.ClickThrough = on;
+        ApplyClickThrough();
+        SaveState();
+    }
+
+    internal void SetTaskbarPinned(bool on)
+    {
+        if (on && !OnTaskbar) PutOnTaskbar();
+        else if (!on && OnTaskbar) TakeOffTaskbar();
+    }
+
+    internal void SetAutostartEnabled(bool on)
+    {
+        SetAutostart(on);
+        _miAutostart.IsChecked = AutostartOn();
+    }
+
+    internal void SetShowWeather(bool on)
     {
         _s.ShowWeather = on;
         _face.Build(_face.Seconds, _face.Compact, _face.Hour12, on);
@@ -228,7 +325,7 @@ internal sealed class ClockWindow : Window
     private DateTime CurrentClockTime() =>
         TimeZoneInfo.ConvertTime(App.NtpTimeService.GetCurrentTime(), _timeZone).DateTime;
 
-    private static TimeZoneInfo ResolveTimeZone(string? timeZoneId)
+    internal static TimeZoneInfo ResolveTimeZone(string? timeZoneId)
     {
         if (string.IsNullOrWhiteSpace(timeZoneId))
             return TimeZoneInfo.Local;
@@ -370,7 +467,7 @@ internal sealed class ClockWindow : Window
     }
 
     /// <summary>Show the alarm time on the cards so it can be changed.</summary>
-    private void EnterSetMode()
+    internal void EnterSetMode()
     {
         if (_ringing) StopRinging();
         if (!_setting)
@@ -436,7 +533,7 @@ internal sealed class ClockWindow : Window
         UpdateTaskbarAnchor();
     }
 
-    private void SetAlarmOn(bool on)
+    internal void SetAlarmOn(bool on)
     {
         if (_setting)
         {
@@ -1111,7 +1208,7 @@ internal sealed class ClockWindow : Window
         }
     }
 
-    private void SetSoundMode(string mode)
+    internal void SetSoundMode(string mode)
     {
         _soundMode = mode;
         ApplySoundMode();
@@ -1127,7 +1224,7 @@ internal sealed class ClockWindow : Window
         _miSoundOff.IsChecked = _soundMode == "off";
     }
 
-    private void SetTopmost(bool on)
+    internal void SetTopmost(bool on)
     {
         // On the taskbar the clock only shows while it is "always on top": the taskbar would cover it.
         // So switching that off there first takes the clock back to where it was before.
@@ -1219,7 +1316,7 @@ internal sealed class ClockWindow : Window
         if (Top < t) Top = t;
     }
 
-    private void SetSeconds(bool on)
+    internal void SetSeconds(bool on)
     {
         _face.Build(on, _face.Compact);
         _face.Pinned = Topmost;
@@ -1233,7 +1330,7 @@ internal sealed class ClockWindow : Window
     }
 
     /// <summary>Change between the 24-hour clock and the 12-hour clock with its AM/PM card.</summary>
-    private void SetHour12(bool on)
+    internal void SetHour12(bool on)
     {
         if (_setting) CancelSet();
         IntPtr bar = _hwnd != IntPtr.Zero ? TaskbarUnderClock() : IntPtr.Zero;
@@ -1315,7 +1412,7 @@ internal sealed class ClockWindow : Window
     /// Open the small colour chooser next to the clock. While it is open the clock shows every colour tried
     /// at once; Cancel puts the old ones back, Done keeps the new ones and adds them to the last five.
     /// </summary>
-    private void OpenColorChooser()
+    internal void OpenColorChooser()
     {
         if (_colorWindow != null)
         {
@@ -1378,7 +1475,7 @@ internal sealed class ClockWindow : Window
         w.Activate();
     }
 
-    private void SetStyle(Theme theme)
+    internal void SetStyle(Theme theme)
     {
         _colorWindow?.Close(); // it shows the colours of the look that is being left
         _look = theme;
@@ -1392,7 +1489,7 @@ internal sealed class ClockWindow : Window
         SaveState();
     }
 
-    private void ResetSize()
+    internal void ResetSize()
     {
         _scale = Settings.DefaultScale;
         if (_face.Compact && !_setting) SwitchLayout(compact: false); // the normal size is the full clock
@@ -1519,7 +1616,12 @@ internal sealed class ClockWindow : Window
             Application.Current.Shutdown();
         };
 
+        var openSettings = new MenuItem { Header = "Configuración\u2026" };
+        openSettings.Click += (_, _) => OpenSettings();
+
         var menu = new ContextMenu();
+        menu.Items.Add(openSettings);
+        menu.Items.Add(new Separator());
         menu.Items.Add(_miTop);
         menu.Items.Add(_miTaskbar);
         menu.Items.Add(_miClickThrough);

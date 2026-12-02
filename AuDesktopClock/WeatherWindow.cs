@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 
 namespace FlipClock;
@@ -35,7 +36,7 @@ internal sealed class WeatherWindow : Window
         _cityBox = new TextBox
         {
             Text = initialCity,
-            Style = (Style)Application.Current.FindResource("HexField"),
+            Style = (Style)Application.Current.FindResource("PanelTextBox"),
         };
         panel.Children.Add(_cityBox);
 
@@ -65,7 +66,7 @@ internal sealed class WeatherWindow : Window
         {
             Content = "Guardar",
             IsDefault = true,
-            Style = (Style)Application.Current.FindResource("PanelButton"),
+            Style = (Style)Application.Current.FindResource("PanelButtonPrimary"),
         };
         save.Click += (_, _) => DialogResult = true;
 
@@ -79,6 +80,12 @@ internal sealed class WeatherWindow : Window
             _cityBox.Focus();
             _cityBox.SelectAll();
         };
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        Native.EnableDarkTitleBar(new WindowInteropHelper(this).Handle);
     }
 
     public string SelectedCity => string.IsNullOrWhiteSpace(_cityBox.Text) ? "Madrid" : _cityBox.Text.Trim();

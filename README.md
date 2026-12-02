@@ -12,7 +12,8 @@ Fork de uso personal basado en [DesktopClock](https://github.com/danielchalmers/
   - **Fondo traslúcido Acrylic** nativo (`WindowBackdrop`) con esquinas redondeadas.
   - **Sombra proyectada** configurable (`DropShadowEnabled`).
   - Resolución correcta de subfamilias tipográficas condensadas y negritas (p. ej. `Arial Narrow` + `Bold`).
-- **Integración con el escritorio:** capa configurable (*Siempre encima*, *Normal*, *Fijar al escritorio* compatible con `Win+D`), ocultación automática en pantalla completa, ajuste a bordes, desplazamiento de píxeles OLED y campanadas `.wav`.
+- **Integración con el escritorio:** capa configurable (*Siempre encima*, *Normal*, *Fijar al escritorio* compatible con `Win+D`), ocultación automática en pantalla completa, ajuste a bordes y al centro de la pantalla (mantén `Ctrl` al arrastrar para moverlo libremente), desplazamiento de píxeles OLED y campanadas `.wav`.
+- **Colores:** selector propio con campo de saturación/brillo, barra de tono, campo `#HEX`, últimos 5 colores y vista previa en vivo en el reloj; opción de contraste automático del texto según el fondo.
 - **Configuración por páginas:** ventana de ajustes reorganizada en 5 secciones (*Reloj y Hora*, *Cuenta atrás*, *Apariencia*, *Ventana*, *Alertas y Atajos*) con persistencia JSON portable junto al ejecutable (`.settings`).
 
 ## Requisitos y desarrollo

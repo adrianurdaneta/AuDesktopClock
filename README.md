@@ -8,6 +8,7 @@ Fork de uso personal basado en [DesktopClock](https://github.com/danielchalmers/
 - **Sincronización NTP con fallback automático:** cliente SNTPv4 integrado (`pool.ntp.org` o servidor personalizado) con resolución asíncrona y retorno automático a la hora del sistema si el servidor no responde.
 - **Systray por defecto y barra de tareas limpia:** inicia visible en la bandeja del sistema y oculto de la barra de tareas (`ShowInTaskbar = false`), con opción de ocultar de `Alt+Tab` y modo *click-through*.
 - **Acabado visual Windows 11:**
+  - **Modo Flip Clock (tarjetas abatibles):** vista opcional estilo *Sense Flip Clock* con animación de giro, segundos opcionales, formato 12/24 h (`a. m. / p. m.`) y barra de fecha.
   - **Dígitos tabulares** (`TabularDigits`) para evitar vibración horizontal en fuentes proporcionales.
   - **Fondo traslúcido Acrylic** nativo (`WindowBackdrop`) con esquinas redondeadas.
   - **Sombra proyectada** configurable (`DropShadowEnabled`).

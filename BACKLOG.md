@@ -63,7 +63,7 @@ Este documento consolida:
 | `BL-24` | [ ] | Baja | **Color de acento unificado en la UI** | Permitir elegir un color de acento personalizado (o seguir Windows) para botones activos, sliders y menús en `SettingsWindow` y `MainWindow`. | `AuFocusBar` |
 | `BL-25` | [ ] | Media | **Temas propios y exportar/importar** | Guardar la apariencia actual como tema en `ThemePresetPicker` y exportar/importar archivos de tema o configuración `.settings`. | Análisis inicial |
 | `BL-26` | [ ] | Media | **Perfiles completos en caliente** | Cambiar en un clic entre perfiles guardados (*Trabajo*, *Juego*, *Minimal*, *Viaje*) que agrupan formato, zona horaria, tema, capa y Acrylic. | `AuFocusBar` |
-| `BL-27` | [ ] | Baja | **Modo visual *Split-Flap* opcional** | Renderizado alternativo estilo tablero de aeropuerto con solapas animadas al cambiar cada dígito y sonido opcional de *clack*. | `flip-clock` |
+| `BL-27` | [x] | Baja | **Modo visual *Split-Flap* opcional** | Vista alternativa estilo *Sense Flip Clock* (`FlipClockView` / `FlipTileControl`) con tarjetas abatibles animadas (hora, minuto, segundos opcionales, 12/24h y barra de fecha opcional). | `flip-clock` |
 | `BL-28` | [ ] | Media | **Subtítulo opcional y modo compacto** | Segunda línea discreta configurable (ej. `"Tokio"`, recordatorio) y ocultación automática de elementos secundarios al escalar a tamaño muy pequeño. | `windows-hangul-clock`, `Clock_Sprite`, `flip-clock` |
 | `BL-29` | [ ] | Baja | **Modo marquesina para textos largos** | Desplazamiento horizontal suave en bucle cuando se usa un formato largo o etiqueta dentro de un ancho máximo fijo. | `AuFocusBar` |
 
@@ -104,7 +104,7 @@ Estado: `[x]` hecho, `[-]` descartado. Lo tomado de `flip-clock` se reimplement�
 | 1 | `BL-14` imán al centro, `BL-22` selector de color, `BL-23` contraste automático (`BL-07` y `BL-35` descartados, ver tabla) | Hecha |
 | 2 | `BL-03` alarma con parpadeo, `BL-17` botones al pasar el ratón, `BL-13` anclar sobre la barra de tareas, `BL-16` redimensionar por bordes | Hecha |
 | 3 | `BL-04` volumen y MP3 con `MediaPlayer` y «clack» ligero opcional (sin el mezclador WASAPI de `flip-clock`) | Hecha |
-| 4 | `BL-27` vista split-flap limitada a hora y minuto (segundos opcionales), con la estética del *Sense Flip Clock* de HTC: tarjetas claras, dígitos finos, «a. m.» pequeño, línea de fecha/lugar y segundo reloj para otra zona horaria | Pendiente |
+| 4 | `BL-27` vista split-flap limitada a hora y minuto (segundos opcionales), con la estética del *Sense Flip Clock* de HTC: tarjetas claras, dígitos finos, «a. m.» pequeño, línea de fecha/lugar y segundo reloj para otra zona horaria | Hecha |
 
 ---
 

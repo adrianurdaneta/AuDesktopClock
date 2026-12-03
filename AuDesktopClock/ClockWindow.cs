@@ -44,6 +44,7 @@ internal sealed class ClockWindow : Window
     private MenuItem _miTop = null!, _miSeconds = null!, _miAutostart = null!, _miBlack = null!, _miWhite = null!, _miAlarm = null!;
     private MenuItem _miHour12 = null!, _miUseNtp = null!, _miClickThrough = null!, _miWeather = null!;
     private TimeZoneInfo _timeZone = TimeZoneInfo.Local;
+    private TimeZoneInfo _secondaryTimeZone = TimeZoneInfo.Utc;
     private TaskbarIcon? _trayIcon;
     private Theme _look = Theme.Black; // black or white; Look.T is this look, perhaps with another frame colour
     private ColorWindow? _colorWindow;
@@ -74,20 +75,27 @@ internal sealed class ClockWindow : Window
         Opacity = Math.Clamp(_s.ClockOpacity, 0.25, 1.0);
 
         _timeZone = ResolveTimeZone(_s.TimeZoneId);
+        _secondaryTimeZone = ResolveTimeZone(_s.SecondaryTimeZoneId);
         _onNtpStateChanged = (_, _) => Dispatcher.BeginInvoke(Tick);
         App.NtpTimeService.StateChanged += _onNtpStateChanged;
         App.NtpTimeService.Configure(_s.UseNtpTime, _s.NtpServer);
         _onWeatherUpdated = (_, _) => Dispatcher.BeginInvoke(ApplyWeather);
         App.WeatherService.WeatherUpdated += _onWeatherUpdated;
         App.WeatherService.Configure(_s.ShowWeather, _s.WeatherCity, _s.WeatherLatitude, _s.WeatherLongitude);
+        _onSecondaryWeatherUpdated = (_, _) => Dispatcher.BeginInvoke(ApplySecondaryWeather);
+        App.SecondaryWeatherService.WeatherUpdated += _onSecondaryWeatherUpdated;
+        App.SecondaryWeatherService.Configure(_s.ShowSecondaryClock && _s.ShowSecondaryWeather, _s.SecondaryWeatherCity, _s.SecondaryWeatherLatitude, _s.SecondaryWeatherLongitude);
 
         _look = _s.Style == "white" ? Theme.White : Theme.Black;
         ApplyColors();
         _soundMode = _s.SoundMode is "off" or "hour" ? _s.SoundMode : "flip";
         ApplySoundMode();
-        _face = new ClockFace(_s.Seconds, _s.Compact, _s.Hour12, _s.ShowWeather) { Pinned = _s.Topmost };
+        _face = new ClockFace(_s.Seconds, _s.Compact, _s.Hour12, _s.ShowWeather, _s.ShowSecondaryClock) { Pinned = _s.Topmost };
+        _face.SetTextStyles(_s.DateTextScale, _s.DateTextColor, _s.AlarmTextScale, _s.AlarmTextColor, _s.WeatherTextScale, _s.WeatherTextColor);
         _face.SetDisplayCultureAndDateFormat(ClockFace.ResolveCulture(_s.CultureName), _s.DateFormat);
         ApplyWeather();
+        ApplySecondaryWeather();
+        _face.SetSecondaryClock(_s.SecondaryClockLabel, CurrentSecondaryClockTime());
         _guardTimer.Tick += (_, _) => GuardTopmost();
         if (_s.Topmost) _guardTimer.Start();
         _face.SetAlarm(_s.AlarmOn, _s.AlarmHour, _s.AlarmMinute);
@@ -165,7 +173,7 @@ internal sealed class ClockWindow : Window
         SystemEvents.PowerModeChanged += _onPower;
     }
 
-    private readonly EventHandler _onDisplay, _onTime, _onNtpStateChanged, _onWeatherUpdated;
+    private readonly EventHandler _onDisplay, _onTime, _onNtpStateChanged, _onWeatherUpdated, _onSecondaryWeatherUpdated;
     private readonly PowerModeChangedEventHandler _onPower;
     private bool _closed, _reopening, _wasAnchored;
 
@@ -182,6 +190,7 @@ internal sealed class ClockWindow : Window
         _taskbarWatch?.Stop();
         App.NtpTimeService.StateChanged -= _onNtpStateChanged;
         App.WeatherService.WeatherUpdated -= _onWeatherUpdated;
+        App.SecondaryWeatherService.WeatherUpdated -= _onSecondaryWeatherUpdated;
         SystemEvents.DisplaySettingsChanged -= _onDisplay;
         SystemEvents.TimeChanged -= _onTime;
         SystemEvents.PowerModeChanged -= _onPower;
@@ -194,6 +203,12 @@ internal sealed class ClockWindow : Window
     {
         if (!_closed)
             _face.SetWeather(App.WeatherService.Current, _s.WeatherFahrenheit);
+    }
+
+    private void ApplySecondaryWeather()
+    {
+        if (!_closed)
+            _face.SetSecondaryWeather(App.SecondaryWeatherService.Current, _s.ShowSecondaryWeather, _s.WeatherFahrenheit);
     }
 
     internal Settings CurrentSettings => _s;
@@ -276,6 +291,7 @@ internal sealed class ClockWindow : Window
         if (_s.ShowWeather)
             App.WeatherService.Configure(true, _s.WeatherCity, _s.WeatherLatitude, _s.WeatherLongitude);
         ApplyWeather();
+        ApplySecondaryWeather();
         SaveState();
     }
 
@@ -297,6 +313,82 @@ internal sealed class ClockWindow : Window
         if (_s.ShowWeather)
             App.WeatherService.Configure(true, _s.WeatherCity, _s.WeatherLatitude, _s.WeatherLongitude);
         ApplyWeather();
+        ApplySecondaryWeather();
+        SaveState();
+    }
+
+    internal void SetTextStyles(
+        double dateScale,
+        string? dateColor,
+        double alarmScale,
+        string? alarmColor,
+        double weatherScale,
+        string? weatherColor)
+    {
+        _s.DateTextScale = Math.Clamp(dateScale, 0.75, 1.4);
+        _s.DateTextColor = Hsv.TryHex(dateColor, out var dc) ? Hsv.Hex(dc) : null;
+        _s.AlarmTextScale = Math.Clamp(alarmScale, 0.75, 1.4);
+        _s.AlarmTextColor = Hsv.TryHex(alarmColor, out var ac) ? Hsv.Hex(ac) : null;
+        _s.WeatherTextScale = Math.Clamp(weatherScale, 0.75, 1.4);
+        _s.WeatherTextColor = Hsv.TryHex(weatherColor, out var wc) ? Hsv.Hex(wc) : null;
+
+        _face.SetTextStyles(_s.DateTextScale, _s.DateTextColor, _s.AlarmTextScale, _s.AlarmTextColor, _s.WeatherTextScale, _s.WeatherTextColor);
+        _face.Pinned = Topmost;
+        RestoreAlarmDisplay();
+        _face.SetTimeInstant(CurrentClockTime());
+        _face.SetSecondaryClock(_s.SecondaryClockLabel, CurrentSecondaryClockTime());
+        ApplyWeather();
+        ApplySecondaryWeather();
+        SaveState();
+    }
+
+    internal void ResetTextStyles() => SetTextStyles(1.0, null, 1.0, null, 1.0, null);
+
+    internal void SetSecondaryClock(bool show, string label, string? timeZoneId)
+    {
+        bool visibilityChanged = _s.ShowSecondaryClock != show;
+        _s.ShowSecondaryClock = show;
+        _s.SecondaryClockLabel = string.IsNullOrWhiteSpace(label) ? "UTC" : label.Trim();
+        _s.SecondaryTimeZoneId = string.IsNullOrWhiteSpace(timeZoneId) ? null : timeZoneId;
+        _secondaryTimeZone = ResolveTimeZone(_s.SecondaryTimeZoneId);
+
+        if (visibilityChanged)
+        {
+            _face.Build(_face.Seconds, _face.Compact, _face.Hour12, _face.ShowWeather, show);
+            _face.Pinned = Topmost;
+            RestoreAlarmDisplay();
+            _face.SetTimeInstant(CurrentClockTime());
+            ApplyScale();
+            FitOnScreen();
+            KeepVisible();
+            ApplyWeather();
+        }
+
+        _face.SetSecondaryClock(_s.SecondaryClockLabel, CurrentSecondaryClockTime());
+        App.SecondaryWeatherService.Configure(_s.ShowSecondaryClock && _s.ShowSecondaryWeather,
+            _s.SecondaryWeatherCity, _s.SecondaryWeatherLatitude, _s.SecondaryWeatherLongitude);
+        ApplySecondaryWeather();
+        SaveState();
+    }
+
+    internal void SetSecondaryWeatherEnabled(bool show)
+    {
+        _s.ShowSecondaryWeather = show;
+        App.SecondaryWeatherService.Configure(_s.ShowSecondaryClock && show,
+            _s.SecondaryWeatherCity, _s.SecondaryWeatherLatitude, _s.SecondaryWeatherLongitude);
+        ApplySecondaryWeather();
+        SaveState();
+    }
+
+    internal void SetSecondaryWeatherLocation(WeatherLocation location)
+    {
+        _s.SecondaryWeatherCity = location.Name;
+        _s.SecondaryWeatherRegion = location.DisplayLabel;
+        _s.SecondaryWeatherLatitude = location.Latitude;
+        _s.SecondaryWeatherLongitude = location.Longitude;
+        App.SecondaryWeatherService.Configure(_s.ShowSecondaryClock && _s.ShowSecondaryWeather,
+            _s.SecondaryWeatherCity, _s.SecondaryWeatherLatitude, _s.SecondaryWeatherLongitude);
+        ApplySecondaryWeather();
         SaveState();
     }
 
@@ -371,6 +463,9 @@ internal sealed class ClockWindow : Window
     private DateTime CurrentClockTime() =>
         TimeZoneInfo.ConvertTime(App.NtpTimeService.GetCurrentTime(), _timeZone).DateTime;
 
+    private DateTime CurrentSecondaryClockTime() =>
+        TimeZoneInfo.ConvertTime(App.NtpTimeService.GetCurrentTime(), _secondaryTimeZone).DateTime;
+
     internal static TimeZoneInfo ResolveTimeZone(string? timeZoneId)
     {
         if (string.IsNullOrWhiteSpace(timeZoneId))
@@ -429,6 +524,7 @@ internal sealed class ClockWindow : Window
             if (fullHour) _hourOff.Start();
         }
         if (!_setting) _face.SetTime(now); // while the alarm is being set the cards show the alarm time
+        if (_s.ShowSecondaryClock) _face.SetSecondaryClock(_s.SecondaryClockLabel, CurrentSecondaryClockTime());
         KeepOnTop();
         CheckAlarm(now);
         // Sleep until the next change: the next full second with seconds shown, otherwise the next full minute.

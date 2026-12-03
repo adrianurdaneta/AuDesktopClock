@@ -114,11 +114,17 @@ public partial class App : Application
 
     public static NtpTimeService NtpTimeService { get; } = new();
     public static WeatherService WeatherService { get; } = new();
+    public static WeatherService SecondaryWeatherService { get; } = new(
+        cachePath: Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "AuDesktopClock",
+            "weather-cache-secondary.json"));
 
     protected override void OnExit(ExitEventArgs e)
     {
         NtpTimeService.Dispose();
         WeatherService.Dispose();
+        SecondaryWeatherService.Dispose();
         base.OnExit(e);
     }
 

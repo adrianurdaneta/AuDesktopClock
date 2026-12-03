@@ -90,6 +90,7 @@ public partial class SettingsWindow : Window
         foreach (var tz in TimeZoneInfo.GetSystemTimeZones())
             _timeZones.Add(new TimeZoneOption(tz.Id, tz.DisplayName));
         TimeZoneCombo.ItemsSource = _timeZones;
+        SecondaryTimeZoneCombo.ItemsSource = _timeZones;
     }
 
     private void PopulateAlarmCombos()
@@ -141,6 +142,27 @@ public partial class SettingsWindow : Window
         OpacityValueText.Text = $"{Math.Round(OpacitySlider.Value * 100)}%";
         CompactSwitch.IsChecked = _clock.IsCompact;
 
+        DateScaleSlider.Value = Math.Clamp(s.DateTextScale, DateScaleSlider.Minimum, DateScaleSlider.Maximum);
+        DateScaleValueText.Text = $"{Math.Round(DateScaleSlider.Value * 100)}%";
+        DateColorBox.Text = s.DateTextColor ?? "";
+
+        AlarmScaleSlider.Value = Math.Clamp(s.AlarmTextScale, AlarmScaleSlider.Minimum, AlarmScaleSlider.Maximum);
+        AlarmScaleValueText.Text = $"{Math.Round(AlarmScaleSlider.Value * 100)}%";
+        AlarmColorBox.Text = s.AlarmTextColor ?? "";
+
+        WeatherScaleSlider.Value = Math.Clamp(s.WeatherTextScale, WeatherScaleSlider.Minimum, WeatherScaleSlider.Maximum);
+        WeatherScaleValueText.Text = $"{Math.Round(WeatherScaleSlider.Value * 100)}%";
+        WeatherColorBox.Text = s.WeatherTextColor ?? "";
+
+        SecondaryClockSwitch.IsChecked = s.ShowSecondaryClock;
+        SecondaryLabelBox.Text = s.SecondaryClockLabel;
+        var selectedSecTz = _timeZones.FirstOrDefault(t => string.Equals(t.Id, s.SecondaryTimeZoneId, StringComparison.OrdinalIgnoreCase))
+            ?? _timeZones[0];
+        SecondaryTimeZoneCombo.SelectedItem = selectedSecTz;
+        SecondaryWeatherSwitch.IsChecked = s.ShowSecondaryWeather;
+        SecondaryWeatherSearchBox.Text = s.SecondaryWeatherCity;
+        UpdateSecondaryLocationText();
+
         WeatherSwitch.IsChecked = s.ShowWeather;
         WeatherSearchBox.Text = s.WeatherCity;
         TempCelsiusRadio.IsChecked = !s.WeatherFahrenheit;
@@ -170,6 +192,7 @@ public partial class SettingsWindow : Window
 
         PageClock.Visibility = NavClock.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PageAppearance.Visibility = NavAppearance.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        PageTexts.Visibility = NavTexts.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PageWeather.Visibility = NavWeather.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PageAlarm.Visibility = NavAlarm.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PageSystem.Visibility = NavSystem.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -642,6 +665,185 @@ public partial class SettingsWindow : Window
     {
         if (_loading) return;
         _clock.SetAutostartEnabled(AutostartSwitch.IsChecked == true);
+    }
+
+    private void UpdateSecondaryLocationText()
+    {
+        var s = _clock.CurrentSettings;
+        var label = string.IsNullOrWhiteSpace(s.SecondaryWeatherRegion) ? s.SecondaryWeatherCity : s.SecondaryWeatherRegion;
+        SecondaryLocationText.Text = s.SecondaryWeatherLatitude.HasValue && s.SecondaryWeatherLongitude.HasValue
+            ? $"Ciudad: {label} ({s.SecondaryWeatherLatitude.Value:F2}, {s.SecondaryWeatherLongitude.Value:F2})"
+            : $"Ciudad: {label}";
+    }
+
+    // ---------- Segunda hora y clima secundario ----------
+
+    private void SecondaryClockSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        ApplySecondaryClockFromUi();
+    }
+
+    private void SecondaryTimeZoneCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        ApplySecondaryClockFromUi();
+    }
+
+    private void ApplySecondaryClockButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        ApplySecondaryClockFromUi();
+    }
+
+    private void ApplySecondaryClockFromUi()
+    {
+        var tzId = (SecondaryTimeZoneCombo.SelectedItem as TimeZoneOption)?.Id;
+        _clock.SetSecondaryClock(SecondaryClockSwitch.IsChecked == true, SecondaryLabelBox.Text, tzId);
+    }
+
+    private void SecondaryWeatherSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _clock.SetSecondaryWeatherEnabled(SecondaryWeatherSwitch.IsChecked == true);
+    }
+
+    private void SecondaryWeatherSearchBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && !_loading)
+            _ = SearchSecondaryLocationsAsync();
+    }
+
+    private void SearchSecondaryLocationButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _ = SearchSecondaryLocationsAsync();
+    }
+
+    private async Task SearchSecondaryLocationsAsync()
+    {
+        var query = SecondaryWeatherSearchBox.Text.Trim();
+        if (query.Length < 2)
+        {
+            SecondaryLocationStatusText.Text = "Escribe al menos 2 letras para buscar una ciudad.";
+            SecondaryLocationStatusText.Visibility = Visibility.Visible;
+            SecondaryLocationResultsList.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        _weatherSearchCts?.Cancel();
+        _weatherSearchCts?.Dispose();
+        _weatherSearchCts = new CancellationTokenSource();
+        var token = _weatherSearchCts.Token;
+
+        SearchSecondaryLocationButton.IsEnabled = false;
+        SecondaryLocationStatusText.Text = $"Buscando «{query}»…";
+        SecondaryLocationStatusText.Visibility = Visibility.Visible;
+
+        try
+        {
+            var lang = ClockFace.ResolveCulture(_clock.CurrentSettings.CultureName).TwoLetterISOLanguageName;
+            var results = await WeatherService.SearchLocationsAsync(query, lang, token);
+            if (!IsLoaded || token.IsCancellationRequested) return;
+
+            if (results.Count == 0)
+            {
+                SecondaryLocationResultsList.ItemsSource = null;
+                SecondaryLocationResultsList.Visibility = Visibility.Collapsed;
+                SecondaryLocationStatusText.Text = $"No se encontraron resultados para «{query}».";
+            }
+            else
+            {
+                SecondaryLocationResultsList.ItemsSource = results;
+                SecondaryLocationResultsList.Visibility = Visibility.Visible;
+                SecondaryLocationStatusText.Text = "Selecciona la ubicación exacta:";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            if (!IsLoaded) return;
+            SecondaryLocationResultsList.Visibility = Visibility.Collapsed;
+            SecondaryLocationStatusText.Text = $"Error al buscar ubicaciones: {ex.Message}";
+        }
+        finally
+        {
+            if (IsLoaded)
+                SearchSecondaryLocationButton.IsEnabled = true;
+        }
+    }
+
+    private void SecondaryLocationResultsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        if (SecondaryLocationResultsList.SelectedItem is not WeatherLocation loc) return;
+
+        _clock.SetSecondaryWeatherLocation(loc);
+        SecondaryWeatherSearchBox.Text = loc.Name;
+        SecondaryLocationResultsList.Visibility = Visibility.Collapsed;
+        SecondaryLocationResultsList.ItemsSource = null;
+        SecondaryLocationStatusText.Visibility = Visibility.Collapsed;
+        UpdateSecondaryLocationText();
+    }
+
+    // ---------- Textos y tipografía ----------
+
+    private void TextScaleSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (DateScaleValueText == null || AlarmScaleValueText == null || WeatherScaleValueText == null) return;
+        DateScaleValueText.Text = $"{Math.Round(DateScaleSlider.Value * 100)}%";
+        AlarmScaleValueText.Text = $"{Math.Round(AlarmScaleSlider.Value * 100)}%";
+        WeatherScaleValueText.Text = $"{Math.Round(WeatherScaleSlider.Value * 100)}%";
+        if (_loading) return;
+        ApplyTextStylesFromUi();
+    }
+
+    private void ApplyTextColorsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        ApplyTextStylesFromUi();
+    }
+
+    private void TextColorSwatch_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        if (sender is not Button { Tag: string tag }) return;
+        var parts = tag.Split(':', 2);
+        if (parts.Length != 2) return;
+
+        switch (parts[0])
+        {
+            case "Date": DateColorBox.Text = parts[1]; break;
+            case "Alarm": AlarmColorBox.Text = parts[1]; break;
+            case "Weather": WeatherColorBox.Text = parts[1]; break;
+        }
+        ApplyTextStylesFromUi();
+    }
+
+    private void ResetTextsButton_Click(object sender, RoutedEventArgs e)
+    {
+        _clock.ResetTextStyles();
+        _loading = true;
+        DateScaleSlider.Value = 1.0;
+        AlarmScaleSlider.Value = 1.0;
+        WeatherScaleSlider.Value = 1.0;
+        DateScaleValueText.Text = "100%";
+        AlarmScaleValueText.Text = "100%";
+        WeatherScaleValueText.Text = "100%";
+        DateColorBox.Text = "";
+        AlarmColorBox.Text = "";
+        WeatherColorBox.Text = "";
+        _loading = false;
+    }
+
+    private void ApplyTextStylesFromUi()
+    {
+        _clock.SetTextStyles(
+            DateScaleSlider.Value, DateColorBox.Text,
+            AlarmScaleSlider.Value, AlarmColorBox.Text,
+            WeatherScaleSlider.Value, WeatherColorBox.Text);
     }
 
     private void OpenFolderButton_Click(object sender, RoutedEventArgs e)

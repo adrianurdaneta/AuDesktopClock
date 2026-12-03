@@ -70,6 +70,22 @@ internal sealed class Settings
     public string? CultureName { get; set; }
     public string? DateFormat { get; set; }
 
+    public double DateTextScale { get; set; } = 1.0;
+    public string? DateTextColor { get; set; }
+    public double AlarmTextScale { get; set; } = 1.0;
+    public string? AlarmTextColor { get; set; }
+    public double WeatherTextScale { get; set; } = 1.0;
+    public string? WeatherTextColor { get; set; }
+
+    public bool ShowSecondaryClock { get; set; }
+    public string SecondaryClockLabel { get; set; } = "UTC";
+    public string? SecondaryTimeZoneId { get; set; } = "UTC";
+    public bool ShowSecondaryWeather { get; set; }
+    public string SecondaryWeatherCity { get; set; } = "London";
+    public string? SecondaryWeatherRegion { get; set; }
+    public double? SecondaryWeatherLatitude { get; set; }
+    public double? SecondaryWeatherLongitude { get; set; }
+
     internal static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AuDesktopClock", "settings.json");
 
@@ -96,6 +112,13 @@ internal sealed class Settings
                     s.RecentWeatherLocations ??= new();
                     if (s.RecentWeatherLocations.Count > RecentWeatherLocationsKept)
                         s.RecentWeatherLocations.RemoveRange(RecentWeatherLocationsKept, s.RecentWeatherLocations.Count - RecentWeatherLocationsKept);
+                    s.DateTextScale = double.IsNaN(s.DateTextScale) ? 1.0 : Math.Clamp(s.DateTextScale, 0.75, 1.4);
+                    s.AlarmTextScale = double.IsNaN(s.AlarmTextScale) ? 1.0 : Math.Clamp(s.AlarmTextScale, 0.75, 1.4);
+                    s.WeatherTextScale = double.IsNaN(s.WeatherTextScale) ? 1.0 : Math.Clamp(s.WeatherTextScale, 0.75, 1.4);
+                    if (!Hsv.TryHex(s.DateTextColor, out _)) s.DateTextColor = null;
+                    if (!Hsv.TryHex(s.AlarmTextColor, out _)) s.AlarmTextColor = null;
+                    if (!Hsv.TryHex(s.WeatherTextColor, out _)) s.WeatherTextColor = null;
+                    if (string.IsNullOrWhiteSpace(s.SecondaryClockLabel)) s.SecondaryClockLabel = "UTC";
                     return s;
                 }
             }

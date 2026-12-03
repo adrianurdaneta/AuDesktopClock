@@ -54,6 +54,20 @@ public class SettingsAndClockHelpersTests
             ClockOpacity = 0.85,
             CultureName = "es-ES",
             DateFormat = "dd/MM/yyyy",
+            DateTextScale = 1.15,
+            DateTextColor = "#F2B233",
+            AlarmTextScale = 0.9,
+            AlarmTextColor = "#EDEAE3",
+            WeatherTextScale = 1.1,
+            WeatherTextColor = "#64D2FF",
+            ShowSecondaryClock = true,
+            SecondaryClockLabel = "CCS",
+            SecondaryTimeZoneId = "Venezuela Standard Time",
+            ShowSecondaryWeather = true,
+            SecondaryWeatherCity = "Caracas",
+            SecondaryWeatherRegion = "Caracas, Distrito Capital, Venezuela",
+            SecondaryWeatherLatitude = 10.488,
+            SecondaryWeatherLongitude = -66.879,
         };
 
         var json = JsonSerializer.Serialize(original);
@@ -84,6 +98,31 @@ public class SettingsAndClockHelpersTests
         Assert.Equal(0.85, restored.ClockOpacity);
         Assert.Equal("es-ES", restored.CultureName);
         Assert.Equal("dd/MM/yyyy", restored.DateFormat);
+        Assert.Equal(1.15, restored.DateTextScale);
+        Assert.Equal("#F2B233", restored.DateTextColor);
+        Assert.Equal(0.9, restored.AlarmTextScale);
+        Assert.Equal("#EDEAE3", restored.AlarmTextColor);
+        Assert.Equal(1.1, restored.WeatherTextScale);
+        Assert.Equal("#64D2FF", restored.WeatherTextColor);
+        Assert.True(restored.ShowSecondaryClock);
+        Assert.Equal("CCS", restored.SecondaryClockLabel);
+        Assert.Equal("Venezuela Standard Time", restored.SecondaryTimeZoneId);
+        Assert.True(restored.ShowSecondaryWeather);
+        Assert.Equal("Caracas", restored.SecondaryWeatherCity);
+        Assert.Equal("Caracas, Distrito Capital, Venezuela", restored.SecondaryWeatherRegion);
+        Assert.Equal(10.488, restored.SecondaryWeatherLatitude);
+        Assert.Equal(-66.879, restored.SecondaryWeatherLongitude);
+    }
+
+    [Theory]
+    [InlineData(true, true, true, 0)]
+    [InlineData(false, false, false, 0)]
+    [InlineData(false, true, false, 48)]
+    [InlineData(false, false, true, 38)]
+    [InlineData(false, true, true, 84)]
+    public void ClockFace_ComputeFooterHeight_MatchesExpectedLayout(bool compact, bool showWeather, bool showSecondary, double expected)
+    {
+        Assert.Equal(expected, ClockFace.ComputeFooterHeight(compact, showWeather, showSecondary));
     }
 
     [Fact]

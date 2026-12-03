@@ -351,6 +351,29 @@
       </Setter>
     </Style>
 
+    <Style x:Key="ColorSwatchButton" TargetType="Button">
+      <Setter Property="OverridesDefaultStyle" Value="True"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Width" Value="22"/>
+      <Setter Property="Height" Value="22"/>
+      <Setter Property="Margin" Value="0,0,6,0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Ellipse x:Name="Dot" Width="20" Height="20" Fill="{TemplateBinding Background}"
+                     Stroke="#46464F" StrokeThickness="1.5"/>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Dot" Property="Stroke" Value="#F2B233"/>
+                <Setter TargetName="Dot" Property="StrokeThickness" Value="2"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
   </Window.Resources>
 
   <Grid>
@@ -381,6 +404,12 @@
             <StackPanel Orientation="Horizontal">
               <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE790;" FontSize="14" VerticalAlignment="Center" Margin="0,1,10,0"/>
               <TextBlock Text="Apariencia" VerticalAlignment="Center"/>
+            </StackPanel>
+          </RadioButton>
+          <RadioButton x:Name="NavTexts" Style="{StaticResource NavRadioButton}" Checked="Nav_Checked">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8D2;" FontSize="14" VerticalAlignment="Center" Margin="0,1,10,0"/>
+              <TextBlock Text="Textos" VerticalAlignment="Center"/>
             </StackPanel>
           </RadioButton>
           <RadioButton x:Name="NavWeather" Style="{StaticResource NavRadioButton}" Checked="Nav_Checked">
@@ -521,6 +550,82 @@
               <TextBlock x:Name="NtpStatusText" FontSize="12" Foreground="#B4B1AA" Margin="0,10,0,0" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
+
+          <Border Style="{StaticResource SettingCard}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,16,0">
+                  <TextBlock Text="Segunda hora (banda inferior)" Style="{StaticResource CardTitle}"/>
+                  <TextBlock Text="Muestra una zona horaria secundaria y su clima en la banda inferior del reloj." Style="{StaticResource CardDescription}"/>
+                </StackPanel>
+                <CheckBox x:Name="SecondaryClockSwitch" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                          Checked="SecondaryClockSwitch_Changed" Unchecked="SecondaryClockSwitch_Changed"/>
+              </Grid>
+
+              <Grid Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="96"/>
+                  <ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="SecondaryLabelBox" Style="{StaticResource PanelTextBox}" ToolTip="Etiqueta corta (ej. CCS, NYC, UTC)"/>
+                <ComboBox x:Name="SecondaryTimeZoneCombo" Grid.Column="2" Style="{StaticResource DarkComboBox}"
+                          DisplayMemberPath="DisplayName" SelectionChanged="SecondaryTimeZoneCombo_SelectionChanged"/>
+                <Button Grid.Column="4" Content="Aplicar" Style="{StaticResource PanelButtonPrimary}" Click="ApplySecondaryClockButton_Click"/>
+              </Grid>
+
+              <Grid Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,16,0">
+                  <TextBlock Text="Mostrar clima de la segunda hora" FontSize="13" FontWeight="SemiBold" Foreground="#EDEAE3"/>
+                  <TextBlock x:Name="SecondaryLocationText" Style="{StaticResource CardDescription}" Foreground="#F2B233"/>
+                </StackPanel>
+                <CheckBox x:Name="SecondaryWeatherSwitch" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                          Checked="SecondaryWeatherSwitch_Changed" Unchecked="SecondaryWeatherSwitch_Changed"/>
+              </Grid>
+
+              <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="SecondaryWeatherSearchBox" Style="{StaticResource PanelTextBox}" KeyDown="SecondaryWeatherSearchBox_KeyDown"/>
+                <Button x:Name="SearchSecondaryLocationButton" Grid.Column="2" Content="Buscar ciudad" Style="{StaticResource PanelButton}" Click="SearchSecondaryLocationButton_Click"/>
+              </Grid>
+
+              <TextBlock x:Name="SecondaryLocationStatusText" FontSize="12" Foreground="#9A968E" Margin="0,8,0,0" Visibility="Collapsed"/>
+
+              <ListBox x:Name="SecondaryLocationResultsList" Style="{StaticResource DarkResultsList}" Margin="0,8,0,0"
+                       Visibility="Collapsed" SelectionChanged="SecondaryLocationResultsList_SelectionChanged">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding DisplayLabel}" Foreground="#EDEAE3" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Grid.Column="1" Foreground="#8C8880" FontSize="11.5" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <Run Text="{Binding Latitude, Mode=OneWay, StringFormat=F2}"/>
+                        <Run Text=", "/>
+                        <Run Text="{Binding Longitude, Mode=OneWay, StringFormat=F2}"/>
+                      </TextBlock>
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+          </Border>
         </StackPanel>
       </ScrollViewer>
 
@@ -634,6 +739,122 @@
                         Checked="CompactSwitch_Changed" Unchecked="CompactSwitch_Changed"/>
             </Grid>
           </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Page 2b: Textos -->
+      <ScrollViewer x:Name="PageTexts" VerticalScrollBarVisibility="Auto" Padding="26,22" Visibility="Collapsed">
+        <StackPanel>
+          <TextBlock Text="Textos y tipografía" Style="{StaticResource PageTitle}"/>
+          <TextBlock Text="Personaliza el tamaño y color de los textos de fecha, alarma y clima." Style="{StaticResource PageSubtitle}"/>
+
+          <!-- Texto de fecha -->
+          <Border Style="{StaticResource SettingCard}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Texto de fecha" Style="{StaticResource CardTitle}"/>
+                <TextBlock x:Name="DateScaleValueText" Grid.Column="1" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2B233"/>
+              </Grid>
+              <Slider x:Name="DateScaleSlider" Style="{StaticResource AmberSlider}" Margin="0,8,0,0"
+                      Minimum="0.75" Maximum="1.4" SmallChange="0.05" LargeChange="0.1" TickFrequency="0.05"
+                      ValueChanged="TextScaleSlider_ValueChanged"/>
+              <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="104"/>
+                  <ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                  <Button Content="Auto" Style="{StaticResource PanelButtonQuiet}" Height="26" Padding="8,0" Margin="0,0,6,0" Tag="Date:" Click="TextColorSwatch_Click"/>
+                  <Button Style="{StaticResource ColorSwatchButton}" Background="#EDEAE3" Tag="Date:#EDEAE3" Click="TextColorSwatch_Click" ToolTip="Blanco suave"/>
+                  <Button Style="{StaticResource ColorSwatchButton}" Background="#F2B233" Tag="Date:#F2B233" Click="TextColorSwatch_Click" ToolTip="Ámbar"/>
+                  <Button Style="{StaticResource ColorSwatchButton}" Background="#64D2FF" Tag="Date:#64D2FF" Click="TextColorSwatch_Click" ToolTip="Azul claro"/>
+                  <Button Style="{StaticResource ColorSwatchButton}" Background="#6EE7B7" Tag="Date:#6EE7B7" Click="TextColorSwatch_Click" ToolTip="Verde menta"/>
+                  <Button Style="{StaticResource ColorSwatchButton}" Background="#FB7185" Tag="Date:#FB7185" Click="TextColorSwatch_Click" ToolTip="Coral"/>
+                </StackPanel>
+                <TextBox x:Name="DateColorBox" Grid.Column="1" Style="{StaticResource PanelTextBox}" ToolTip="#RRGGBB (vacío = automático)"/>
+                <Button Grid.Column="3" Content="Aplicar" Style="{StaticResource PanelButton}" Click="ApplyTextColorsButton_Click"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <!-- Texto de alarma -->
+          <Border Style="{StaticResource SettingCard}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Texto de alarma" Style="{StaticResource CardTitle}"/>
+                <TextBlock x:Name="AlarmScaleValueText" Grid.Column="1" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2B233"/>
+              </Grid>
+              <Slider x:Name="AlarmScaleSlider" Style="{StaticResource AmberSlider}" Margin="0,8,0,0"
+                      Minimum="0.75" Maximum="1.4" SmallChange="0.05" LargeChange="0.1" TickFrequency="0.05"
+                      ValueChanged="TextScaleSlider_ValueChanged"/>
+              <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="104"/>
+                  <ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                  <Button Content="Auto" Style="{StaticResource PanelButtonQuiet}" Height="26" Padding="8,0" Margin="0,0,6,0" Tag="Alarm:" Click="TextColorSwatch_Click"/>
+                  <Button Style="{StaticResource ColorSwatchButton}" Background="#EDEAE3" Tag="Alarm:#EDEAE3" Click="TextColorSwatch_Click" ToolTip="Blanco suave"/>
+                  <Button Style="{StaticResource ColorSwatchButton}" Background="#F2B233" Tag="Alarm:#F2B233" Click="TextColorSwatch_Click" ToolTip="Ámbar"/>
+                  <Button Style="{StaticResource ColorSwatchButton}" Background="#64D2FF" Tag="Alarm:#64D2FF" Click="TextColorSwatch_Click" ToolTip="Azul claro"/>
+                  <Button Style="{StaticResource ColorSwatchButton}" Background="#6EE7B7" Tag="Alarm:#6EE7B7" Click="TextColorSwatch_Click" ToolTip="Verde menta"/>
+                  <Button Style="{StaticResource ColorSwatchButton}" Background="#FB7185" Tag="Alarm:#FB7185" Click="TextColorSwatch_Click" ToolTip="Coral"/>
+                </StackPanel>
+                <TextBox x:Name="AlarmColorBox" Grid.Column="1" Style="{StaticResource PanelTextBox}" ToolTip="#RRGGBB (vacío = automático)"/>
+                <Button Grid.Column="3" Content="Aplicar" Style="{StaticResource PanelButton}" Click="ApplyTextColorsButton_Click"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <!-- Texto de clima y banda inferior -->
+          <Border Style="{StaticResource SettingCard}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Texto de clima y banda inferior" Style="{StaticResource CardTitle}"/>
+                <TextBlock x:Name="WeatherScaleValueText" Grid.Column="1" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2B233"/>
+              </Grid>
+              <Slider x:Name="WeatherScaleSlider" Style="{StaticResource AmberSlider}" Margin="0,8,0,0"
+                      Minimum="0.75" Maximum="1.4" SmallChange="0.05" LargeChange="0.1" TickFrequency="0.05"
+                      ValueChanged="TextScaleSlider_ValueChanged"/>
+              <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="104"/>
+                  <ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                  <Button Content="Auto" Style="{StaticResource PanelButtonQuiet}" Height="26" Padding="8,0" Margin="0,0,6,0" Tag="Weather:" Click="TextColorSwatch_Click"/>
+                  <Button Style="{StaticResource ColorSwatchButton}" Background="#EDEAE3" Tag="Weather:#EDEAE3" Click="TextColorSwatch_Click" ToolTip="Blanco suave"/>
+                  <Button Style="{StaticResource ColorSwatchButton}" Background="#F2B233" Tag="Weather:#F2B233" Click="TextColorSwatch_Click" ToolTip="Ámbar"/>
+                  <Button Style="{StaticResource ColorSwatchButton}" Background="#64D2FF" Tag="Weather:#64D2FF" Click="TextColorSwatch_Click" ToolTip="Azul claro"/>
+                  <Button Style="{StaticResource ColorSwatchButton}" Background="#6EE7B7" Tag="Weather:#6EE7B7" Click="TextColorSwatch_Click" ToolTip="Verde menta"/>
+                  <Button Style="{StaticResource ColorSwatchButton}" Background="#FB7185" Tag="Weather:#FB7185" Click="TextColorSwatch_Click" ToolTip="Coral"/>
+                </StackPanel>
+                <TextBox x:Name="WeatherColorBox" Grid.Column="1" Style="{StaticResource PanelTextBox}" ToolTip="#RRGGBB (vacío = automático)"/>
+                <Button Grid.Column="3" Content="Aplicar" Style="{StaticResource PanelButton}" Click="ApplyTextColorsButton_Click"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Button Content="Restablecer textos por defecto" Style="{StaticResource PanelButton}"
+                  HorizontalAlignment="Left" Margin="0,4,0,0" Click="ResetTextsButton_Click"/>
         </StackPanel>
       </ScrollViewer>
 

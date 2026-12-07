@@ -183,6 +183,18 @@ public partial class SettingsWindow : Window
         TaskbarSwitch.IsChecked = _clock.IsOnTaskbar;
         ClickThroughSwitch.IsChecked = s.ClickThrough;
         AutostartSwitch.IsChecked = _clock.IsAutostartEnabled;
+
+        HoverPeekSwitch.IsChecked = s.HoverPeekEnabled;
+        HoverPeekOpacitySlider.Value = Math.Clamp(s.HoverPeekOpacity, HoverPeekOpacitySlider.Minimum, HoverPeekOpacitySlider.Maximum);
+        HoverPeekOpacityText.Text = $"{Math.Round(HoverPeekOpacitySlider.Value * 100)}%";
+        RestorePositionButton.IsEnabled = _clock.CanRestorePreviousPosition;
+
+        GlobalHotkeysSwitch.IsChecked = s.GlobalHotkeysEnabled;
+        HotkeyVisibleBox.Text = s.HotkeyToggleVisible;
+        HotkeyClickThroughBox.Text = s.HotkeyToggleClickThrough;
+        HotkeySettingsBox.Text = s.HotkeyOpenSettings;
+        HotkeyStatusText.Text = _clock.HotkeyStatusMessage;
+
         SettingsPathText.Text = Settings.FilePath;
     }
 
@@ -665,6 +677,64 @@ public partial class SettingsWindow : Window
     {
         if (_loading) return;
         _clock.SetAutostartEnabled(AutostartSwitch.IsChecked == true);
+    }
+
+    private void HoverPeekSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _clock.SetHoverPeek(HoverPeekSwitch.IsChecked == true, HoverPeekOpacitySlider.Value);
+    }
+
+    private void HoverPeekOpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (HoverPeekOpacityText == null) return;
+        HoverPeekOpacityText.Text = $"{Math.Round(e.NewValue * 100)}%";
+        if (_loading) return;
+        _clock.SetHoverPeek(HoverPeekSwitch.IsChecked == true, e.NewValue);
+    }
+
+    private void SnapButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        if (sender is Button { Tag: string tag } && Enum.TryParse<SnapPosition>(tag, out var pos))
+        {
+            _clock.SnapToPosition(pos);
+            RestorePositionButton.IsEnabled = _clock.CanRestorePreviousPosition;
+        }
+    }
+
+    private void RestorePositionButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _clock.RestorePreviousPosition();
+        RestorePositionButton.IsEnabled = _clock.CanRestorePreviousPosition;
+    }
+
+    private void GlobalHotkeysSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        ApplyHotkeysFromUi();
+    }
+
+    private void ApplyHotkeysButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        ApplyHotkeysFromUi();
+    }
+
+    private void ApplyHotkeysFromUi()
+    {
+        _clock.SetGlobalHotkeys(
+            GlobalHotkeysSwitch.IsChecked == true,
+            HotkeyVisibleBox.Text,
+            HotkeyClickThroughBox.Text,
+            HotkeySettingsBox.Text);
+
+        var s = _clock.CurrentSettings;
+        HotkeyVisibleBox.Text = s.HotkeyToggleVisible;
+        HotkeyClickThroughBox.Text = s.HotkeyToggleClickThrough;
+        HotkeySettingsBox.Text = s.HotkeyOpenSettings;
+        HotkeyStatusText.Text = _clock.HotkeyStatusMessage;
     }
 
     private void UpdateSecondaryLocationText()

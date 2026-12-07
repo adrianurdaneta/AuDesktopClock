@@ -1090,6 +1090,114 @@
           </Border>
 
           <Border Style="{StaticResource SettingCard}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,16,0">
+                  <TextBlock Text="Fade / Peek al pasar el cursor" Style="{StaticResource CardTitle}"/>
+                  <TextBlock Text="En modo Siempre encima, atenúa el reloj y deja pasar clics al acercar el ratón. Mantén Ctrl para moverlo o hacer clic." Style="{StaticResource CardDescription}"/>
+                </StackPanel>
+                <CheckBox x:Name="HoverPeekSwitch" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                          Checked="HoverPeekSwitch_Changed" Unchecked="HoverPeekSwitch_Changed"/>
+              </Grid>
+              <Grid Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="12"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Slider x:Name="HoverPeekOpacitySlider" Style="{StaticResource AmberSlider}"
+                        Minimum="0.10" Maximum="0.60" SmallChange="0.02" LargeChange="0.10" TickFrequency="0.05"
+                        ValueChanged="HoverPeekOpacitySlider_ValueChanged"/>
+                <TextBlock x:Name="HoverPeekOpacityText" Grid.Column="2" FontSize="13.5" FontWeight="SemiBold"
+                           Foreground="#F2B233" VerticalAlignment="Center" MinWidth="38" TextAlignment="Right"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource SettingCard}">
+            <StackPanel>
+              <TextBlock Text="Anclaje rápido" Style="{StaticResource CardTitle}"/>
+              <TextBlock Text="Salta entre posiciones predefinidas en la pantalla actual o vuelve a la posición libre previa." Style="{StaticResource CardDescription}"/>
+              <Grid Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="8"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="8"/>
+                  <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Button Grid.Row="0" Grid.Column="0" Content="Sup. izq." Style="{StaticResource PanelButton}" Tag="TopLeft" Click="SnapButton_Click"/>
+                <Button Grid.Row="0" Grid.Column="2" Content="Sup. centro" Style="{StaticResource PanelButton}" Tag="TopCenter" Click="SnapButton_Click"/>
+                <Button Grid.Row="0" Grid.Column="4" Content="Sup. der." Style="{StaticResource PanelButton}" Tag="TopRight" Click="SnapButton_Click"/>
+                <Button Grid.Row="2" Grid.Column="0" Content="Inf. izq." Style="{StaticResource PanelButton}" Tag="BottomLeft" Click="SnapButton_Click"/>
+                <Button Grid.Row="2" Grid.Column="2" Content="Inf. centro" Style="{StaticResource PanelButton}" Tag="BottomCenter" Click="SnapButton_Click"/>
+                <Button Grid.Row="2" Grid.Column="4" Content="Inf. der." Style="{StaticResource PanelButton}" Tag="BottomRight" Click="SnapButton_Click"/>
+                <Button Grid.Row="4" Grid.Column="0" Content="Centro" Style="{StaticResource PanelButton}" Tag="Center" Click="SnapButton_Click"/>
+                <Button x:Name="RestorePositionButton" Grid.Row="4" Grid.Column="2" Grid.ColumnSpan="3"
+                        Content="Volver a posición previa" Style="{StaticResource PanelButton}" Click="RestorePositionButton_Click"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource SettingCard}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,16,0">
+                  <TextBlock Text="Atajos de teclado globales" Style="{StaticResource CardTitle}"/>
+                  <TextBlock Text="Combina Ctrl, Alt, Shift o Win con una tecla (ej. Ctrl+Alt+Shift+H)." Style="{StaticResource CardDescription}"/>
+                </StackPanel>
+                <CheckBox x:Name="GlobalHotkeysSwitch" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                          Checked="GlobalHotkeysSwitch_Changed" Unchecked="GlobalHotkeysSwitch_Changed"/>
+              </Grid>
+
+              <Grid Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="155"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="8"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="8"/>
+                  <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Mostrar / ocultar reloj" Foreground="#DAD7D0" VerticalAlignment="Center"/>
+                <TextBox x:Name="HotkeyVisibleBox" Grid.Row="0" Grid.Column="1" Style="{StaticResource PanelTextBox}"/>
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Alternar click-through" Foreground="#DAD7D0" VerticalAlignment="Center"/>
+                <TextBox x:Name="HotkeyClickThroughBox" Grid.Row="2" Grid.Column="1" Style="{StaticResource PanelTextBox}"/>
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="Abrir configuración" Foreground="#DAD7D0" VerticalAlignment="Center"/>
+                <TextBox x:Name="HotkeySettingsBox" Grid.Row="4" Grid.Column="1" Style="{StaticResource PanelTextBox}"/>
+              </Grid>
+
+              <Grid Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="12"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="HotkeyStatusText" FontSize="12" Foreground="#B4B1AA" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                <Button Grid.Column="2" Content="Aplicar atajos" Style="{StaticResource PanelButtonPrimary}" Click="ApplyHotkeysButton_Click"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource SettingCard}">
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>

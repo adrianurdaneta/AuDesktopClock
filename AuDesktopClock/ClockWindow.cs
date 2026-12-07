@@ -27,12 +27,16 @@ internal sealed class ClockWindow : Window
     private bool _hiddenForFullScreen;
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunName = "FlipClock";
+    private const int HotkeyIdToggleVisible = 1001;
+    private const int HotkeyIdToggleClickThrough = 1002;
+    private const int HotkeyIdOpenSettings = 1003;
 
     private readonly Settings _s;
     private readonly ClockFace _face;
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Render);
     private readonly DispatcherTimer _warmTimer = new(DispatcherPriority.Background);
     private readonly DispatcherTimer _hourOff = new() { Interval = TimeSpan.FromMilliseconds(900) };
+    private readonly DispatcherTimer _peekTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(120) };
     private string _soundMode = "flip"; // "off", "flip" = every card, "hour" = only at the full hour
     private MenuItem _miSoundFlip = null!, _miSoundHour = null!, _miSoundOff = null!;
     private readonly DispatcherTimer _alarmWarmTimer = new(DispatcherPriority.Background);
@@ -49,7 +53,7 @@ internal sealed class ClockWindow : Window
     private Theme _look = Theme.Black; // black or white; Look.T is this look, perhaps with another frame colour
     private ColorWindow? _colorWindow;
     private SettingsWindow? _settingsWindow;
-    private bool _setting, _ringing;
+    private bool _setting, _ringing, _peeking, _snapped;
     private int _ringLeft;
     private string _lastRung = "";
 
@@ -98,6 +102,7 @@ internal sealed class ClockWindow : Window
         _face.SetSecondaryClock(_s.SecondaryClockLabel, CurrentSecondaryClockTime());
         _guardTimer.Tick += (_, _) => GuardTopmost();
         if (_s.Topmost) _guardTimer.Start();
+        _peekTimer.Tick += (_, _) => CheckPeek();
         _face.SetAlarm(_s.AlarmOn, _s.AlarmHour, _s.AlarmMinute);
         Content = new Viewbox { Child = _face, Stretch = Stretch.Uniform };
 
@@ -185,9 +190,10 @@ internal sealed class ClockWindow : Window
     {
         _closed = true;
         _hwnd = IntPtr.Zero;
-        foreach (var t in new[] { _timer, _guardTimer, _warmTimer, _alarmWarmTimer, _ringTimer, _flashOff, _setIdle, _hourOff })
+        foreach (var t in new[] { _timer, _guardTimer, _warmTimer, _alarmWarmTimer, _ringTimer, _flashOff, _setIdle, _hourOff, _peekTimer })
             t.Stop();
         _taskbarWatch?.Stop();
+        UnregisterHotkeys();
         App.NtpTimeService.StateChanged -= _onNtpStateChanged;
         App.WeatherService.WeatherUpdated -= _onWeatherUpdated;
         App.SecondaryWeatherService.WeatherUpdated -= _onSecondaryWeatherUpdated;
@@ -395,9 +401,83 @@ internal sealed class ClockWindow : Window
     internal void SetClockOpacity(double opacity)
     {
         _s.ClockOpacity = Math.Clamp(opacity, 0.25, 1.0);
-        if (!_hiddenForFullScreen)
+        if (!_hiddenForFullScreen && !_peeking)
             Opacity = _s.ClockOpacity;
         SaveState();
+    }
+
+    internal string HotkeyStatusMessage { get; private set; } = "";
+    internal bool CanRestorePreviousPosition => _s.LastFreeLeft.HasValue && _s.LastFreeTop.HasValue;
+
+    internal void SetGlobalHotkeys(bool enabled, string toggleVisible, string toggleClickThrough, string openSettings)
+    {
+        _s.GlobalHotkeysEnabled = enabled;
+        _s.HotkeyToggleVisible = GlobalHotkeys.Normalize(toggleVisible, GlobalHotkeys.DefaultToggleVisible);
+        _s.HotkeyToggleClickThrough = GlobalHotkeys.Normalize(toggleClickThrough, GlobalHotkeys.DefaultToggleClickThrough);
+        _s.HotkeyOpenSettings = GlobalHotkeys.Normalize(openSettings, GlobalHotkeys.DefaultOpenSettings);
+        RegisterHotkeys();
+        SaveState();
+    }
+
+    internal void SetHoverPeek(bool enabled, double peekOpacity)
+    {
+        _s.HoverPeekEnabled = enabled;
+        _s.HoverPeekOpacity = Math.Clamp(peekOpacity, 0.10, 0.60);
+        if (!enabled)
+            EndPeek();
+        else if (_peeking)
+            Opacity = _s.HoverPeekOpacity;
+        SaveState();
+    }
+
+    internal void SnapToPosition(SnapPosition position)
+    {
+        if (!_snapped)
+        {
+            _s.LastFreeLeft = Left;
+            _s.LastFreeTop = Top;
+        }
+
+        var work = CurrentMonitorWorkArea();
+        var (left, top) = ClockSnapHelper.ComputeSnapPoint(position, work, Width, Height, 12);
+        Left = left;
+        Top = top;
+        _snapped = true;
+        KeepVisible();
+        SaveState();
+        UpdateTaskbarAnchor();
+    }
+
+    internal void RestorePreviousPosition()
+    {
+        if (_s.LastFreeLeft is not double l || _s.LastFreeTop is not double t)
+            return;
+
+        Left = l;
+        Top = t;
+        _snapped = false;
+        _s.LastFreeLeft = null;
+        _s.LastFreeTop = null;
+        KeepVisible();
+        SaveState();
+        UpdateTaskbarAnchor();
+    }
+
+    private Rect CurrentMonitorWorkArea()
+    {
+        var work = SystemParameters.WorkArea;
+        var info = new Native.MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.MONITORINFO>() };
+        if (_hwnd != IntPtr.Zero && Native.GetWindowRect(_hwnd, out var r)
+            && Native.GetMonitorInfo(Native.MonitorFromRect(ref r, Native.MONITOR_DEFAULTTONEAREST), ref info))
+        {
+            double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            work = new Rect(
+                info.rcWork.Left / dpi,
+                info.rcWork.Top / dpi,
+                (info.rcWork.Right - info.rcWork.Left) / dpi,
+                (info.rcWork.Bottom - info.rcWork.Top) / dpi);
+        }
+        return work;
     }
 
     internal void SetCultureAndDateFormat(string? cultureName, string? dateFormat)
@@ -411,6 +491,7 @@ internal sealed class ClockWindow : Window
     internal void SetClickThrough(bool on)
     {
         _s.ClickThrough = on;
+        if (on) EndPeek();
         ApplyClickThrough();
         SaveState();
     }
@@ -494,8 +575,22 @@ internal sealed class ClockWindow : Window
     private void ToggleClickThrough()
     {
         _s.ClickThrough = !_s.ClickThrough;
+        if (_s.ClickThrough) EndPeek();
         ApplyClickThrough();
         SaveState();
+    }
+
+    private void ToggleClockVisibility()
+    {
+        if (Visibility == Visibility.Visible)
+        {
+            EndPeek();
+            Hide();
+        }
+        else
+        {
+            BringToFront();
+        }
     }
 
     private void ApplyClickThrough()
@@ -504,8 +599,87 @@ internal sealed class ClockWindow : Window
             return;
 
         long ex = Native.GetWindowLongPtr(_hwnd, Native.GWL_EXSTYLE).ToInt64();
-        long next = _s.ClickThrough ? (ex | Native.WS_EX_TRANSPARENT) : (ex & ~Native.WS_EX_TRANSPARENT);
+        bool transparent = _s.ClickThrough || _peeking;
+        long next = transparent ? (ex | Native.WS_EX_TRANSPARENT) : (ex & ~Native.WS_EX_TRANSPARENT);
         Native.SetWindowLongPtr(_hwnd, Native.GWL_EXSTYLE, new IntPtr(next));
+    }
+
+    private void RegisterHotkeys()
+    {
+        UnregisterHotkeys();
+        if (_hwnd == IntPtr.Zero || !_s.GlobalHotkeysEnabled)
+        {
+            HotkeyStatusMessage = "Atajos globales desactivados.";
+            return;
+        }
+
+        var failed = new List<string>();
+        TryRegister(HotkeyIdToggleVisible, _s.HotkeyToggleVisible, "Mostrar/ocultar");
+        TryRegister(HotkeyIdToggleClickThrough, _s.HotkeyToggleClickThrough, "Click-through");
+        TryRegister(HotkeyIdOpenSettings, _s.HotkeyOpenSettings, "Configuración");
+
+        HotkeyStatusMessage = failed.Count == 0
+            ? "Atajos activos en todo el sistema."
+            : $"No se pudieron registrar (en uso por otra app): {string.Join(", ", failed)}.";
+
+        void TryRegister(int id, string chord, string label)
+        {
+            if (!GlobalHotkeys.TryParse(chord, out uint mods, out uint vk)
+                || !Native.RegisterHotKey(_hwnd, id, mods | Native.MOD_NOREPEAT, vk))
+            {
+                failed.Add($"{label} ({chord})");
+            }
+        }
+    }
+
+    private void UnregisterHotkeys()
+    {
+        if (_hwnd == IntPtr.Zero) return;
+        Native.UnregisterHotKey(_hwnd, HotkeyIdToggleVisible);
+        Native.UnregisterHotKey(_hwnd, HotkeyIdToggleClickThrough);
+        Native.UnregisterHotKey(_hwnd, HotkeyIdOpenSettings);
+    }
+
+    private void StartPeek()
+    {
+        if (_peeking || _hwnd == IntPtr.Zero) return;
+        _peeking = true;
+        if (!_hiddenForFullScreen)
+            Opacity = Math.Clamp(_s.HoverPeekOpacity, 0.10, 0.60);
+        ApplyClickThrough();
+        _peekTimer.Start();
+    }
+
+    private void EndPeek()
+    {
+        if (!_peeking) return;
+        _peeking = false;
+        _peekTimer.Stop();
+        ApplyClickThrough();
+        if (!_hiddenForFullScreen)
+            Opacity = Math.Clamp(_s.ClockOpacity, 0.25, 1.0);
+    }
+
+    private void CheckPeek()
+    {
+        if (!_peeking)
+        {
+            _peekTimer.Stop();
+            return;
+        }
+
+        bool ctrlHeld = (Native.GetKeyState(Native.VK_CONTROL) & 0x8000) != 0;
+        if (!_s.HoverPeekEnabled || !Topmost || _s.ClickThrough || _setting || _ringing || ctrlHeld || _hwnd == IntPtr.Zero)
+        {
+            EndPeek();
+            return;
+        }
+
+        if (!Native.GetCursorPos(out var p) || !Native.GetWindowRect(_hwnd, out var r)
+            || p.X < r.Left || p.X >= r.Right || p.Y < r.Top || p.Y >= r.Bottom)
+        {
+            EndPeek();
+        }
     }
 
     // ---------- time ----------
@@ -816,6 +990,7 @@ internal sealed class ClockWindow : Window
         // Windows can take "always on top" away from a window (for example when the desktop is shown).
         // Watch for that and take it back at once.
         HwndSource.FromHwnd(_hwnd)?.AddHook(OnWindowMessage);
+        RegisterHotkeys();
 
         // The clock must not have a button on the taskbar (see TaskbarButton). Say so once the window is
         // on screen, and again whenever it gets the keyboard, in case Windows adds a button at that moment.
@@ -842,6 +1017,26 @@ internal sealed class ClockWindow : Window
 
     private IntPtr OnWindowMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (msg == Native.WM_HOTKEY)
+        {
+            switch (wParam.ToInt32())
+            {
+                case HotkeyIdToggleVisible:
+                    ToggleClockVisibility();
+                    handled = true;
+                    break;
+                case HotkeyIdToggleClickThrough:
+                    ToggleClickThrough();
+                    handled = true;
+                    break;
+                case HotkeyIdOpenSettings:
+                    OpenSettings();
+                    handled = true;
+                    break;
+            }
+            if (handled) return IntPtr.Zero;
+        }
+
         if (msg == Native.WM_WINDOWPOSCHANGED && Topmost && !_fixingTop && !HasTopmostFlag())
             Dispatcher.BeginInvoke(KeepOnTop);
 
@@ -1132,6 +1327,7 @@ internal sealed class ClockWindow : Window
 
     public void BringToFront()
     {
+        Visibility = Visibility.Visible;
         Show();
         Activate();
         if (!Topmost)
@@ -1231,6 +1427,7 @@ internal sealed class ClockWindow : Window
         }
 
         try { DragMove(); } catch (InvalidOperationException) { }
+        _snapped = false;
         SaveState();
         UpdateTaskbarAnchor(); // dropped onto a taskbar, or taken off one
     }
@@ -1318,6 +1515,12 @@ internal sealed class ClockWindow : Window
     {
         base.OnMouseEnter(e);
         _face.SetHover(true);
+        if (_s.HoverPeekEnabled && Topmost && !_s.ClickThrough && !_setting && !_ringing && !_resizing
+            && ContextMenu is not { IsOpen: true }
+            && (Native.GetKeyState(Native.VK_CONTROL) & 0x8000) == 0)
+        {
+            StartPeek();
+        }
     }
 
     protected override void OnMouseLeave(MouseEventArgs e)
@@ -1377,6 +1580,7 @@ internal sealed class ClockWindow : Window
         if (on) _guardTimer.Start();
         else
         {
+            EndPeek();
             _guardTimer.Stop();
             ShowAfterFullScreen();
         }

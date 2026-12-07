@@ -86,6 +86,15 @@ internal sealed class Settings
     public double? SecondaryWeatherLatitude { get; set; }
     public double? SecondaryWeatherLongitude { get; set; }
 
+    public bool GlobalHotkeysEnabled { get; set; } = true;
+    public string HotkeyToggleVisible { get; set; } = GlobalHotkeys.DefaultToggleVisible;
+    public string HotkeyToggleClickThrough { get; set; } = GlobalHotkeys.DefaultToggleClickThrough;
+    public string HotkeyOpenSettings { get; set; } = GlobalHotkeys.DefaultOpenSettings;
+    public bool HoverPeekEnabled { get; set; }
+    public double HoverPeekOpacity { get; set; } = 0.18;
+    public double? LastFreeLeft { get; set; }
+    public double? LastFreeTop { get; set; }
+
     internal static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AuDesktopClock", "settings.json");
 
@@ -119,6 +128,10 @@ internal sealed class Settings
                     if (!Hsv.TryHex(s.AlarmTextColor, out _)) s.AlarmTextColor = null;
                     if (!Hsv.TryHex(s.WeatherTextColor, out _)) s.WeatherTextColor = null;
                     if (string.IsNullOrWhiteSpace(s.SecondaryClockLabel)) s.SecondaryClockLabel = "UTC";
+                    s.HoverPeekOpacity = double.IsNaN(s.HoverPeekOpacity) ? 0.18 : Math.Clamp(s.HoverPeekOpacity, 0.10, 0.60);
+                    s.HotkeyToggleVisible = GlobalHotkeys.Normalize(s.HotkeyToggleVisible, GlobalHotkeys.DefaultToggleVisible);
+                    s.HotkeyToggleClickThrough = GlobalHotkeys.Normalize(s.HotkeyToggleClickThrough, GlobalHotkeys.DefaultToggleClickThrough);
+                    s.HotkeyOpenSettings = GlobalHotkeys.Normalize(s.HotkeyOpenSettings, GlobalHotkeys.DefaultOpenSettings);
                     return s;
                 }
             }

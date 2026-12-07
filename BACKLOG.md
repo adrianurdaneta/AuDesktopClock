@@ -38,13 +38,13 @@ Este documento consolida el estado actual sobre la nueva base exacta de Flip Clo
 
 | ID | Estado | Prioridad | Funcionalidad / Mejora | Descripción | Origen |
 |---|---|---|---|---|---|
-| `BL-09` | [ ] | Alta | **Atajos de teclado globales** | Registrar hotkeys del sistema (`RegisterHotKey`) para mostrar/ocultar el reloj, alternar `Click-Through`, copiar hora o pausar temporizador. | Análisis inicial |
+| `BL-09` | [x] | Alta | **Atajos de teclado globales** | Registrar hotkeys del sistema (`RegisterHotKey`) para mostrar/ocultar el reloj, alternar `Click-Through`, copiar hora o pausar temporizador. | Análisis inicial |
 | `BL-10` | [ ] | Alta | **Flyout de Acceso Rápido en systray** | Clic izquierdo en el tray abre un panel compacto anclado a la bandeja (respetando DPI y cerrable con `Esc`) para toggles rápidos, temas y temporizador. | `AuFocusBar` |
 | `BL-11` | [x] | Alta | **Doble clic en tray para `Click-Through`** | Asignar el doble clic izquierdo en el icono de la bandeja a alternar `Click-Through` al instante (manteniendo clic derecho para el menú completo). | `AuFocusBar` |
-| `BL-12` | [ ] | Media | ***Fade / Peek* al pasar el cursor** | En modo `AlwaysOnTop`, reducir la opacidad y dejar pasar clics temporalmente mientras el puntero esté encima para no tapar botones o pestañas. | Análisis inicial |
+| `BL-12` | [x] | Media | ***Fade / Peek* al pasar el cursor** | En modo `AlwaysOnTop`, reducir la opacidad y dejar pasar clics temporalmente mientras el puntero esté encima para no tapar botones o pestañas. | Análisis inicial |
 | `BL-13` | [x] | Media | **Anclar sobre la barra de tareas** | Modo compacto desde el menú contextual que coloca el reloj sobre el extremo derecho de la taskbar y restaura tamaño/posición al desactivarlo. | `flip-clock` |
 | `BL-14` | [x] | Media | **Imán al centro + `Ctrl` para mover libre** | El reloj se imanta al centro horizontal y vertical de la pantalla (por separado) y mantener `Ctrl` al arrastrar desactiva todo el imán. | `flip-clock` |
-| `BL-15` | [ ] | Media | **Anclaje rápido a posiciones predefinidas** | Acción rápida para saltar entre posiciones favoritas (borde superior centro, esquina superior/inferior derecha) y volver a la posición libre previa. | `AuFocusBar` |
+| `BL-15` | [x] | Media | **Anclaje rápido a posiciones predefinidas** | Acción rápida para saltar entre posiciones favoritas (borde superior centro, esquina superior/inferior derecha) y volver a la posición libre previa. | `AuFocusBar` |
 | `BL-16` | [x] | Baja | **Redimensionar arrastrando bordes** | Permite cambiar el tamaño del reloj arrastrando cualquiera de sus bordes o esquinas, manteniendo la proporción. | **Nuevo:** `flip-clock` |
 | `BL-17` | [x] | Media | **Botones flotantes discretos al hover** | Muestra al pasar el ratón un mini icono de **Pin** (Always on Top) y **Campana** (alarma rápida / silenciar), ocultos en reposo. | **Nuevo:** `flip-clock`, `Clock_Sprite` |
 | `BL-18` | [ ] | Media | **Anclaje relativo multimonitor y DPI** | Guardar posición relativa a una esquina del monitor y reaccionar a `DisplaySettingsChanged` para no descolocarse al conectar/desconectar pantallas. | Análisis inicial |

@@ -1,7 +1,8 @@
 name: Probe
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [ chore/ci-probe ]
 
 jobs:
   linux:

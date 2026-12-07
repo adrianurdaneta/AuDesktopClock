@@ -95,10 +95,19 @@ internal sealed class Settings
     public double? LastFreeLeft { get; set; }
     public double? LastFreeTop { get; set; }
 
-    internal static string FilePath => Path.Combine(
+    internal static string FilePath { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AuDesktopClock", "settings.json");
 
     internal static string FolderPath => Path.GetDirectoryName(FilePath)!;
+
+    /// <summary>How long a deferred save waits for the next change before it writes.</summary>
+    internal static TimeSpan SaveDelay { get; set; } = TimeSpan.FromMilliseconds(400);
+
+    private static readonly JsonSerializerOptions SaveOptions = new() { WriteIndented = true };
+
+    private readonly object _saveGate = new();
+    private Timer? _saveTimer;
+    private string? _pendingJson;
 
     public static Settings Load()
     {
@@ -140,13 +149,76 @@ internal sealed class Settings
         return new Settings();
     }
 
+    /// <summary>
+    /// Write the file now. The file is built beside the real one and then moved onto it, so a crash or a power
+    /// cut in the middle of a save cannot leave a half-written settings file behind (which would read back as
+    /// the defaults and silently throw the user's configuration away).
+    /// </summary>
     public void Save()
+    {
+        var json = JsonSerializer.Serialize(this, SaveOptions);
+
+        lock (_saveGate)
+        {
+            _pendingJson = null; // this snapshot is newer than anything waiting
+            WriteJson(json);
+        }
+    }
+
+    /// <summary>
+    /// Ask for a save in a moment. Values that change on every tick of a slider call this instead of
+    /// <see cref="Save"/>, so a drag ends up writing the file once instead of once per pixel.
+    /// </summary>
+    public void SaveSoon()
+    {
+        // Serialize here, on the caller's thread: the timer must never walk the object graph while the
+        // window is changing it.
+        var json = JsonSerializer.Serialize(this, SaveOptions);
+
+        lock (_saveGate)
+        {
+            _pendingJson = json;
+            _saveTimer ??= new Timer(_ => WritePending(), null, Timeout.Infinite, Timeout.Infinite);
+            _saveTimer.Change(SaveDelay, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    /// <summary>Write a deferred save right now, if there is one.</summary>
+    public void Flush()
+    {
+        lock (_saveGate)
+        {
+            _saveTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+            WritePendingLocked();
+        }
+    }
+
+    private void WritePending()
+    {
+        lock (_saveGate)
+            WritePendingLocked();
+    }
+
+    private void WritePendingLocked()
+    {
+        var json = _pendingJson;
+        _pendingJson = null;
+        if (json != null)
+            WriteJson(json);
+    }
+
+    private static void WriteJson(string json)
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            var temporary = FilePath + ".tmp";
+            File.WriteAllText(temporary, json);
+            File.Move(temporary, FilePath, overwrite: true);
         }
-        catch { /* not being able to save must never crash the clock */ }
+        catch
+        {
+            // not being able to save must never crash the clock
+        }
     }
 }

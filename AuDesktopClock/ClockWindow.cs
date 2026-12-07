@@ -263,7 +263,7 @@ internal sealed class ClockWindow : Window
         _scale = Math.Clamp(scale, MinScale, MaxScale);
         ApplyScale();
         KeepVisible();
-        SaveState();
+        SaveStateSoon();
     }
 
     internal void SetCompact(bool compact)
@@ -347,7 +347,7 @@ internal sealed class ClockWindow : Window
         _face.SetSecondaryClock(_s.SecondaryClockLabel, CurrentSecondaryClockTime());
         ApplyWeather();
         ApplySecondaryWeather();
-        SaveState();
+        SaveStateSoon();
     }
 
     internal void ResetTextStyles() => SetTextStyles(1.0, null, 1.0, null, 1.0, null);
@@ -405,7 +405,7 @@ internal sealed class ClockWindow : Window
         _s.ClockOpacity = Math.Clamp(opacity, 0.25, 1.0);
         if (!_hiddenForFullScreen && !_peeking)
             Opacity = _s.ClockOpacity;
-        SaveState();
+        SaveStateSoon();
     }
 
     internal string HotkeyStatusMessage { get; private set; } = "";
@@ -429,7 +429,7 @@ internal sealed class ClockWindow : Window
             EndPeek();
         else if (_peeking)
             Opacity = _s.HoverPeekOpacity;
-        SaveState();
+        SaveStateSoon();
     }
 
     internal void SnapToPosition(SnapPosition position)
@@ -969,6 +969,21 @@ internal sealed class ClockWindow : Window
 
     private void SaveState()
     {
+        CaptureState();
+        _s.Save();
+    }
+
+    /// <summary>
+    /// For the values a slider changes on every tick: the clock keeps up, the file is written once the drag pauses.
+    /// </summary>
+    private void SaveStateSoon()
+    {
+        CaptureState();
+        _s.SaveSoon();
+    }
+
+    private void CaptureState()
+    {
         _s.Left = Left;
         _s.Top = Top;
         _s.Scale = _scale;
@@ -979,7 +994,6 @@ internal sealed class ClockWindow : Window
         _s.SoundMode = _soundMode;
         _s.Sound = _soundMode != "off"; // read by versions before 1.2
         _s.Style = Look.T.Name;
-        _s.Save();
     }
 
     protected override void OnSourceInitialized(EventArgs e)

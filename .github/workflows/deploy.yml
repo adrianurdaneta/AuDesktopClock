@@ -56,7 +56,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          pattern: desktopclock-*
+          pattern: audesktopclock-*
           path: release-artifacts
           merge-multiple: true
 
@@ -65,7 +65,7 @@ jobs:
         uses: ncipollo/release-action@v1.21.0
         with:
           tag: "v${{ inputs.version }}"
-          artifacts: "release-artifacts/*.zip,release-artifacts/*.msi"
+          artifacts: "release-artifacts/*.zip"
           artifactErrorsFailBuild: true
           generateReleaseNotes: true
           prerelease: ${{ contains(inputs.version, '-') }}

@@ -1,0 +1,25 @@
+name: Probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "linux ok"
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - run: echo "windows ok"
+
+  windows-2025:
+    runs-on: windows-2025
+    steps:
+      - run: echo "windows-2025 ok"
+
+  windows-arm:
+    runs-on: windows-11-arm
+    steps:
+      - run: echo "windows-11-arm ok"

@@ -68,6 +68,13 @@ public sealed class WeatherService : IDisposable
 {
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan RetryInterval = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// How old a reading on disk may be before it is dropped instead of shown: past a day the temperature is
+    /// worse than no temperature, and the clock is offline for hours at a time without saying so.
+    /// </summary>
+    public static readonly TimeSpan MaxCacheAge = TimeSpan.FromHours(24);
+
     private static readonly HttpClient SharedHttp = new() { Timeout = TimeSpan.FromSeconds(8) };
 
     private readonly Func<string, CancellationToken, Task<WeatherSnapshot>>? _customFetchAsync;
@@ -407,6 +414,13 @@ public sealed class WeatherService : IDisposable
             ?? throw new InvalidOperationException("Invalid forecast response.");
     }
 
+    /// <summary>
+    /// Is this reading close enough to now to be shown? Both directions are checked, so a cache written while
+    /// the machine clock was wrong (and therefore stamped in the future) cannot stay fresh forever.
+    /// </summary>
+    public static bool IsCacheFresh(WeatherSnapshot cached, DateTimeOffset now) =>
+        (now - cached.UpdatedUtc).Duration() <= MaxCacheAge;
+
     private WeatherSnapshot? TryLoadCache(string city)
     {
         try
@@ -415,8 +429,12 @@ public sealed class WeatherService : IDisposable
                 return null;
 
             var cached = JsonSerializer.Deserialize<WeatherSnapshot>(File.ReadAllText(_cachePath));
-            if (cached != null && string.Equals(cached.City, city, StringComparison.OrdinalIgnoreCase))
+            if (cached != null
+                && string.Equals(cached.City, city, StringComparison.OrdinalIgnoreCase)
+                && IsCacheFresh(cached, DateTimeOffset.UtcNow))
+            {
                 return cached;
+            }
         }
         catch
         {

@@ -263,7 +263,7 @@ internal sealed class ClockWindow : Window
         _scale = Math.Clamp(scale, MinScale, MaxScale);
         ApplyScale();
         KeepVisible();
-        SaveState();
+        SaveStateSoon();
     }
 
     internal void SetCompact(bool compact)
@@ -313,8 +313,10 @@ internal sealed class ClockWindow : Window
             string.Equals(l.DisplayLabel, location.DisplayLabel, StringComparison.OrdinalIgnoreCase));
         _s.RecentWeatherLocations.Insert(0, location);
         if (_s.RecentWeatherLocations.Count > Settings.RecentWeatherLocationsKept)
+        {
             _s.RecentWeatherLocations.RemoveRange(Settings.RecentWeatherLocationsKept,
                 _s.RecentWeatherLocations.Count - Settings.RecentWeatherLocationsKept);
+        }
 
         if (_s.ShowWeather)
             App.WeatherService.Configure(true, _s.WeatherCity, _s.WeatherLatitude, _s.WeatherLongitude);
@@ -345,7 +347,7 @@ internal sealed class ClockWindow : Window
         _face.SetSecondaryClock(_s.SecondaryClockLabel, CurrentSecondaryClockTime());
         ApplyWeather();
         ApplySecondaryWeather();
-        SaveState();
+        SaveStateSoon();
     }
 
     internal void ResetTextStyles() => SetTextStyles(1.0, null, 1.0, null, 1.0, null);
@@ -403,7 +405,7 @@ internal sealed class ClockWindow : Window
         _s.ClockOpacity = Math.Clamp(opacity, 0.25, 1.0);
         if (!_hiddenForFullScreen && !_peeking)
             Opacity = _s.ClockOpacity;
-        SaveState();
+        SaveStateSoon();
     }
 
     internal string HotkeyStatusMessage { get; private set; } = "";
@@ -427,7 +429,7 @@ internal sealed class ClockWindow : Window
             EndPeek();
         else if (_peeking)
             Opacity = _s.HoverPeekOpacity;
-        SaveState();
+        SaveStateSoon();
     }
 
     internal void SnapToPosition(SnapPosition position)
@@ -532,7 +534,9 @@ internal sealed class ClockWindow : Window
         _s.WeatherCity = dialog.SelectedCity;
         _s.WeatherFahrenheit = dialog.UseFahrenheit;
         if (!_s.ShowWeather)
+        {
             SetShowWeather(true);
+        }
         else
         {
             App.WeatherService.Configure(true, _s.WeatherCity);
@@ -880,7 +884,10 @@ internal sealed class ClockWindow : Window
     /// <summary>Change the alarm time: hours by one, minutes by one, the tens-of-minutes digit by ten.</summary>
     private void AdjustAlarm(int digit, int direction)
     {
-        if (digit < 2) _s.AlarmHour = (_s.AlarmHour + direction + 24) % 24;
+        if (digit < 2)
+        {
+            _s.AlarmHour = (_s.AlarmHour + direction + 24) % 24;
+        }
         else
         {
             int step = digit == 2 ? 10 : 1;
@@ -962,6 +969,21 @@ internal sealed class ClockWindow : Window
 
     private void SaveState()
     {
+        CaptureState();
+        _s.Save();
+    }
+
+    /// <summary>
+    /// For the values a slider changes on every tick: the clock keeps up, the file is written once the drag pauses.
+    /// </summary>
+    private void SaveStateSoon()
+    {
+        CaptureState();
+        _s.SaveSoon();
+    }
+
+    private void CaptureState()
+    {
         _s.Left = Left;
         _s.Top = Top;
         _s.Scale = _scale;
@@ -972,7 +994,6 @@ internal sealed class ClockWindow : Window
         _s.SoundMode = _soundMode;
         _s.Sound = _soundMode != "off"; // read by versions before 1.2
         _s.Style = Look.T.Name;
-        _s.Save();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -1152,7 +1173,10 @@ internal sealed class ClockWindow : Window
             }
             _taskbarWatch.Start();
         }
-        else _taskbarWatch?.Stop();
+        else
+        {
+            _taskbarWatch?.Stop();
+        }
 
         // Ask Windows who really owns the window, every time. Windows can refuse the request (seen while
         // Task View was open), and then only what was asked for would be remembered, not what is true.
@@ -1545,7 +1569,10 @@ internal sealed class ClockWindow : Window
     /// <summary>Flap sound: "flip" = every card, "hour" = only the cards that turn at the full hour, "off".</summary>
     private void ApplySoundMode()
     {
-        if (_soundMode == "flip") FlapClips.Enable(true);
+        if (_soundMode == "flip")
+        {
+            FlapClips.Enable(true);
+        }
         else
         {
             FlapSound.Enabled = false;                   // "hour" switches it on for a moment at each full hour
@@ -1577,7 +1604,10 @@ internal sealed class ClockWindow : Window
         Topmost = on;
         _face.Pinned = on;
         _miTop.IsChecked = on;
-        if (on) _guardTimer.Start();
+        if (on)
+        {
+            _guardTimer.Start();
+        }
         else
         {
             EndPeek();
@@ -1775,7 +1805,8 @@ internal sealed class ClockWindow : Window
         var ownInk = ((SolidColorBrush)look.Digit).Color;
 
         var w = new ColorWindow(Chosen(InkSetting), Chosen(FlapSetting), Chosen(FrameSetting), ownFlap, ownFrame,
-            flap => flap is Color f ? Theme.InkOn(f) : ownInk, recent) { Topmost = Topmost };
+            flap => flap is Color f ? Theme.InkOn(f) : ownInk, recent)
+        { Topmost = Topmost };
         if (IsVisible) w.Owner = this; // stays in front of the clock and closes with it
         _colorWindow = w;
         w.Changed += () =>

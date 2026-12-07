@@ -18,6 +18,42 @@ public class NtpTimeServiceTests
         Assert.Equal(new DateTimeOffset(1970, 1, 1, 0, 0, 0, 500, TimeSpan.Zero), parsed);
     }
 
+    [Fact]
+    public void ParseNtpTimestamp_LastSecondOfEraZero_StaysBeforeTheWrap()
+    {
+        var bytes = new byte[8];
+        BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(0, 4), 0xFFFFFFFFu);
+
+        var parsed = FlipClock.NtpTimeService.ParseNtpTimestamp(bytes);
+
+        Assert.Equal(new DateTimeOffset(2036, 2, 7, 6, 28, 15, TimeSpan.Zero), parsed);
+    }
+
+    [Fact]
+    public void ParseNtpTimestamp_FirstSecondOfEraOne_DoesNotFallBackTo1900()
+    {
+        var bytes = new byte[8];
+
+        var parsed = FlipClock.NtpTimeService.ParseNtpTimestamp(bytes);
+
+        Assert.Equal(new DateTimeOffset(2036, 2, 7, 6, 28, 16, TimeSpan.Zero), parsed);
+    }
+
+    [Fact]
+    public void ParseNtpTimestamp_EraOneKeepsTheYearsContinuousAcrossTheWrap()
+    {
+        // One second before the wrap and one second after it must describe neighbouring instants, not a
+        // 136-year jump: this is what a clock reading a server across 2036-02-07 would otherwise apply.
+        var before = new byte[8];
+        BinaryPrimitives.WriteUInt32BigEndian(before.AsSpan(0, 4), 0xFFFFFFFFu);
+        var after = new byte[8];
+
+        var gap = FlipClock.NtpTimeService.ParseNtpTimestamp(after)
+            - FlipClock.NtpTimeService.ParseNtpTimestamp(before);
+
+        Assert.Equal(TimeSpan.FromSeconds(1), gap);
+    }
+
     [Theory]
     [InlineData(0, 1000, 1000, 0, 1000)]
     [InlineData(1000, 500, 520, 1020, -500)]

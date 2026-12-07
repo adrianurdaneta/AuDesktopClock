@@ -212,6 +212,13 @@ public sealed class NtpTimeService : IDisposable
         var intPart = BinaryPrimitives.ReadUInt32BigEndian(bytes[..4]);
         var fractPart = BinaryPrimitives.ReadUInt32BigEndian(bytes.Slice(4, 4));
         var seconds = intPart + ((double)fractPart / 0x1_0000_0000L);
+
+        // The 32-bit seconds field wraps on 2036-02-07 06:28:16 UTC and starts era 1. Reading everything below
+        // the half-way mark as era 1 gives one unbroken window from 1968 to 2104 around the present, so the clock
+        // does not jump back to 1900 (and the offset to -136 years) when the era turns over.
+        if (intPart < 0x8000_0000u)
+            seconds += 0x1_0000_0000L;
+
         return NtpEpoch.AddSeconds(seconds);
     }
 
@@ -245,6 +252,14 @@ public sealed class NtpTimeService : IDisposable
         var buffer = response.Buffer;
         if (buffer.Length < 48)
             throw new InvalidOperationException("Invalid NTP response length.");
+
+        // Whatever arrives on the socket has to be a sane server reply before its time is believed:
+        // a synchronized server (leap indicator 3 means "myself unsynchronized") answering as a server.
+        if ((buffer[0] & 0x03) != 4)
+            throw new InvalidOperationException("NTP response is not a server reply.");
+
+        if ((buffer[0] >> 6) == 3)
+            throw new InvalidOperationException("NTP server reported itself unsynchronized.");
 
         if (buffer[1] == 0)
             throw new InvalidOperationException("NTP server reported stratum 0.");

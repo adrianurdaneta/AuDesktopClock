@@ -251,8 +251,10 @@ internal sealed class Grip : FrameworkElement
     {
         const double step = 4.4, r = 1.05;
         for (int row = 0; row < 3; row++)
+        {
             for (int col = 2 - row; col < 3; col++)
                 dc.DrawEllipse(Look.T.GripDot, null, new Point(1.4 + col * step, 1.4 + row * step), r, r);
+        }
     }
 }
 

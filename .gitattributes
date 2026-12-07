@@ -1,0 +1,20 @@
+# Line endings.
+#
+# .editorconfig asks for CRLF in the code files, so the working tree has to get CRLF no matter how the
+# machine's core.autocrlf is set: without this, the same commit is CRLF for one developer and LF for the
+# next, and `dotnet format --verify-no-changes` (the CI gate) passes or fails depending on the checkout.
+# The bytes stored in Git stay normalised (LF in the repository, CRLF on disk).
+* text=auto
+
+*.cs text eol=crlf
+*.csproj text eol=crlf
+*.slnx text eol=crlf
+*.xaml text eol=crlf
+*.manifest text eol=crlf
+*.editorconfig text eol=crlf
+
+# Assets and local tool data: never converted, never diffed as text.
+*.ico binary
+*.png binary
+*.wav binary
+*.db binary

@@ -230,3 +230,19 @@ dotnet_naming_style.begins_with_i.required_prefix = I
 dotnet_naming_style.begins_with_i.required_suffix = 
 dotnet_naming_style.begins_with_i.word_separator = 
 dotnet_naming_style.begins_with_i.capitalization = pascal_case
+
+#### Style decisions for this code base ####
+#
+# The rules below are declared so that `dotnet format --verify-no-changes` (the CI gate) checks the style this
+# project is actually written in. The settings above came from the upstream template; left as they were, the gate
+# reported hundreds of diagnostics on code that is written exactly as intended.
+[*.{cs,csx,vb,vbx}]
+# One-line statements (`if (x) return;`) are the house style: they stay, and the editor keeps quiet about them.
+dotnet_diagnostic.IDE2001.severity = none
+# Parentheses are added where they help a reader, not around every operator: a hint in the editor, not a gate.
+dotnet_diagnostic.IDE0048.severity = suggestion
+
+[AuDesktopClock/FlapSound.cs]
+# This file is compiled on purpose by an older compiler in a separate measurement script (see its header), so it
+# keeps a block namespace instead of a file-scoped one.
+dotnet_diagnostic.IDE0161.severity = none

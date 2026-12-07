@@ -91,7 +91,8 @@ public partial class App : Application
                 wake.WaitOne();
                 Dispatcher.BeginInvoke(() => _window?.BringToFront());
             }
-        }) { IsBackground = true }.Start();
+        })
+        { IsBackground = true }.Start();
 
         // a newer copy that is started later may ask this one to make room
         var leave = new EventWaitHandle(false, EventResetMode.AutoReset, ExitEventName);
@@ -104,7 +105,8 @@ public partial class App : Application
                 _window?.Close(); // saves place, size and settings
                 Shutdown();
             });
-        }) { IsBackground = true }.Start();
+        })
+        { IsBackground = true }.Start();
 
         OpenClock();
     }
